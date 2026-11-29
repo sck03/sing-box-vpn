@@ -69,15 +69,19 @@ func (s AccountService) grantDenial(ctx context.Context, store *accounting.Store
 	}
 	return rows[0].downloadDenial(g), nil
 }
-func (s *PlatformService) validateShare(ctx context.Context, g accounting.Grant) error {
+func (s AccountService) validateShare(ctx context.Context, g accounting.Grant) error {
 	if g.AccountID == "" {
 		return nil
 	}
-	u, err := s.Accounts.VisibleAccount(ctx, g.AccountID, time.Now())
+	store, err := s.requireStore()
 	if err != nil {
 		return err
 	}
-	reason, err := s.accountService().grantDenial(ctx, s.Accounts, u, g)
+	u, err := store.VisibleAccount(ctx, g.AccountID, time.Now())
+	if err != nil {
+		return err
+	}
+	reason, err := s.grantDenial(ctx, store, u, g)
 	if err != nil {
 		return err
 	}
@@ -87,13 +91,12 @@ func (s *PlatformService) validateShare(ctx context.Context, g accounting.Grant)
 	if reason != "" {
 		return errors.New(reason)
 	}
-	service := s.accountService()
-	inputs, err := service.exportInputs(ctx, application.AccountExportRequest{ID: g.AccountID, Scope: g.Scope})
+	inputs, err := s.exportInputs(ctx, application.AccountExportRequest{ID: g.AccountID, Scope: g.Scope})
 	if err != nil {
 		return err
 	}
 	for _, client := range g.Profiles {
-		compiled, err := service.compileAccount(ctx, inputs, g.AccountID, client)
+		compiled, err := s.compileAccount(ctx, inputs, g.AccountID, client)
 		if err != nil || !compiled.option.Available {
 			return fmt.Errorf("%s 没有可导出的兼容节点，请调整绑定或下载模板", client)
 		}

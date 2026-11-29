@@ -79,7 +79,7 @@ type ShareCreated struct {
 	URLs    []string `json:"urls"`
 }
 
-type GrantRevoke struct {
+type GrantIdentity struct {
 	ID string `json:"id"`
 }
 

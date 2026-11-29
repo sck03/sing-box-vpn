@@ -1,12 +1,13 @@
 {
   "date": "2026-11-29",
-  "base_commit": "11e0db5197823a6a989dcfe0af8719738fdcbf89",
+  "base_commit": "2db173d07bb8748c1019c784edd3358052e6a796",
   "scope": [
-    "unified certificate references across validation, backup, restore, renewal and garbage collection",
-    "restore preview binding, persistent retry receipts and consistent request deadlines",
-    "outbound field capabilities and structured route action controls",
-    "shared overview and service status snapshot caches",
-    "backup module separation and development artifact cleanup"
+    "inline TLS client key redaction",
+    "lossless capability-driven Reality and Hysteria2 forms",
+    "explicit share reissue without resetting limits",
+    "isolated maintenance and bounded store retries",
+    "metadata queries, authorization reuse and download budgets",
+    "documentation, artifact cleanup and main delivery"
   ],
   "schemas": {
     "database": 18,
@@ -16,92 +17,121 @@
     "backup": 8
   },
   "validation": {
-    "strategy": "Targeted checks for changed behavior; no complete test suite was run in this implementation round.",
+    "strategy": "Targeted checks only; no complete suite was run.",
     "frontend": {
       "result": "passed",
       "scripts": [
-        "scripts/test-panel-network-editors.mjs",
-        "scripts/test-panel-backup.mjs",
-        "scripts/test-panel-contracts.mjs",
-        "scripts/test-panel-navigation.mjs",
-        "scripts/test-panel-task-requests.mjs",
-        "scripts/test-panel-submissions.mjs",
-        "scripts/test-panel-quality.mjs"
+        "test-panel-network-editors.mjs",
+        "test-panel-workflows.mjs",
+        "test-panel-contracts.mjs",
+        "test-panel-navigation.mjs",
+        "test-panel-quality.mjs"
       ]
     },
-    "typecheck": {
-      "command": "npm run typecheck",
-      "result": "passed all three configurations; strict checking covers selected boundaries only"
-    },
-    "generated_contracts": {
-      "command": "go run ./cmd/panel-contract -check",
-      "result": "passed"
-    },
-    "go_vet": {
-      "command": "go vet -tags with_quic,with_utls,with_wireguard,with_gvisor ./internal/configresource ./internal/backuparchive ./internal/manage ./internal/runtimeconfig",
-      "result": "passed"
-    },
+    "typecheck": "All three configurations passed; strict mode covers selected boundaries only.",
+    "generated_contracts": "go run ./cmd/panel-contract -check passed.",
+    "go_vet": "Affected database/accounting/manage/runtimeconfig/vpngate packages and panel-contract command passed with release tags.",
     "go_race": {
-      "result": "All selected tests passed after the documented fixture correction; no race reports.",
-      "commands": [
-        "go test -race -tags with_quic,with_utls,with_wireguard,with_gvisor -run 'TestAdvancedCertificateLifecycle|TestRestoreSubmission|TestSnapshotCache|TestCertificateReferences|TestBackupWaits|TestRestoredCertificateQueues|TestEncryptedPlatformBackupDisasterLedger|TestCertificateGarbageCollection|TestRestorePreview|TestBinaryRestore|TestQueuedTaskImmediatelyInvalidatesOverview|TestOverviewInvalidatesBeyondTaskSummary|TestSubscriptionValidationCache' -count=1 -timeout=5m ./internal/configresource ./internal/manage",
-        "go test -race -tags with_quic,with_utls,with_wireguard,with_gvisor -run '^Test(AdvancedCertificateLifecycle|ValidationKeyTracksClientMaterial|AuthenticatedRoundTripAndDamage|WriterRejectsEscapingMaterial)$' -count=1 -timeout=2m ./internal/manage ./internal/backuparchive"
+      "result": "19 selected top-level tests passed; no race reports or skipped selected tests.",
+      "tests": [
+        "TestAccountExportCacheRespectsGrantAndCredentialChanges",
+        "TestAuthorizationScratchDoesNotRetainRevokedDecisions",
+        "TestControlLaneClaimsWhileMaintenanceLockIsBusy",
+        "TestCredentialSummariesDoNotDecodeSecrets",
+        "TestExpiryDisableRevisionAndGeneration",
+        "TestGrantReissuePreservesLimitsAndRevokesPreviousAddress",
+        "TestMaintenanceStorageFailureDoesNotStopPanel",
+        "TestMeterConcurrentSettlement",
+        "TestMeterObservesCrossStoreRevocation",
+        "TestPanelRolesOriginHostAndCSRF",
+        "TestPeriodLateCheckpointAndClockRollback",
+        "TestQuotaAndDisabledEmptyPackets",
+        "TestRetryContentionWithoutReplayingPermanentFailures",
+        "TestSchedulerFailureAuditsAfterOperationDeadline",
+        "TestShareReadinessMatchesDownloadAfterUnbind",
+        "TestStateRolesDoNotExposeCredentialFieldFamilies",
+        "TestSubscriptionConcurrentDownloadLimit",
+        "TestSubscriptionDownloadCountsActualResponses",
+        "TestUnchangedHealthStatusDoesNotRewriteDisk"
       ],
-      "core_validation": "Explicit real core and managed core binaries supplied through SING_BOX_BINARY and MANAGED_CORE_BINARY.",
-      "fixture_correction": "The new certificate lifecycle fixture originally queued a second apply before finishing the first task. The fixture now completes the first task; the targeted lifecycle rerun and subsequent material validation run passed."
+      "tags": "with_quic,with_utls,with_wireguard,with_gvisor",
+      "fixture_correction": "The credential metadata fixture initially used invalid JSON rejected by the existing identity index. It now uses valid JSON with an undecodable UUID; the corrected test passed its targeted rerun."
     },
+    "core_validation": "Three frontend-normalized configurations passed official sing-box 1.14.4: hopping-only Hysteria2, VMess Reality/uTLS and AnyTLS Reality/uTLS. Manage integration tests used the official validator and a freshly built managed core.",
+    "managed_core_build": "go build -trimpath -ldflags \"-s -w\" with release tags passed.",
+    "formatting": "gofmt, changed JS/MJS Prettier check and git diff --check passed.",
     "not_run": [
-      "full Go or frontend test suites",
-      "real Chromium acceptance",
-      "new standalone API process acceptance",
+      "full Go or frontend suites",
+      "real Chromium visual/mobile acceptance",
       "Linux systemd, network namespace and firewall integration",
-      "soak tests and performance benchmarks"
+      "Mihomo acceptance, soak and CPU/RSS/throughput benchmarks"
     ]
   },
   "performance": {
     "changes": [
-      "Overview snapshots retain a four-second TTL; shared on-demand service samples use a fifteen-second TTL with explicit invalidation.",
-      "Idle visible SSE readers still check every five seconds but reuse service samples between checks.",
-      "Restore uploads compute SHA-256 while streaming to disk; browsers reuse the preview digest without reading another full-file copy.",
-      "Accepted restore retries return their persistent task receipt before repeating decryption and material staging."
+      "Credential summaries select metadata without reading secret JSON.",
+      "Initial shared authorization snapshots reuse admission results without extending validity or overriding newer policy decisions.",
+      "Public download work is bounded to 60 seconds, with a 70-second independent HTTP write deadline."
     ],
-    "measurement": "No new throughput, CPU, RSS or latency benchmark was run; no target VPS resource improvement is claimed."
+    "measurement": "No new runtime benchmark; disk cleanup does not imply lower CPU/RSS or higher VPN throughput."
   },
   "cleanup": {
-    "command": "./scripts/clean-dev.ps1 -Dependencies -Tools",
-    "removed_directories": ["node_modules"],
-    "freed_bytes": 49782122,
-    "measurement": "Sum of file lengths including .git, immediately after cleanup and before final documentation updates and the delivery commit.",
-    "workspace_before_bytes": 57193769,
-    "workspace_after_bytes": 7411647,
-    "files_after": 885,
-    "old_workspace_databases_found": 0,
-    "old_workspace_executables_found": 0,
-    "blocked": [
+    "removed": [
       {
-        "directory": "%LOCALAPPDATA%/Temp/sbvpn-review-e4f78c12",
-        "bytes_retained": 193287506,
-        "files_retained": 2765,
-        "contents": "Old review source copy, four executables, duplicate development dependencies, two JSONL logs and one duplicated documentation image; no databases found."
+        "path": "E:\\sing-box-vpn\\.test",
+        "bytes": 62470,
+        "files": 5
       },
       {
-        "directory": "C:/Temp/sbr-e4f78c12",
-        "bytes_retained": 0,
-        "contents": "Empty short-path test directory."
+        "path": "E:\\sing-box-vpn\\.build",
+        "bytes": 31176192,
+        "files": 1
+      },
+      {
+        "path": "E:\\sing-box-vpn\\node_modules",
+        "bytes": 49782122,
+        "files": 2004
+      },
+      {
+        "path": "E:\\sing-box-vpn\\scripts\\__pycache__",
+        "bytes": 28228,
+        "files": 1
       }
     ],
-    "block_reason": "Automatic approval review rejected both recursive and per-file external temporary-directory deletion with only 'blocked by policy'; these targets were retained and excluded from freed bytes.",
+    "freed_bytes": 81049012,
+    "workspace_before_bytes": 88599532,
+    "blocked": [
+      {
+        "path": "C:/Users/bridge/AppData/Local/Temp/sbvpn-audit-69692aed",
+        "bytes": 102385338,
+        "files": 2777
+      },
+      {
+        "path": "C:/Users/bridge/AppData/Local/Temp/sbvpn-review-e4f78c12",
+        "bytes": 193287506,
+        "files": 2765
+      }
+    ],
+    "block_reason": "Automatic approval review rejected the batch containing external temporary-directory deletion with only blocked by policy. No command in that rejected batch executed; external directories remain and are excluded from freed bytes.",
     "retained": [
-      "current source and necessary regression tests",
+      "source and necessary regression tests",
       "referenced documentation image and licenses",
-      "Git history and global development tool caches"
-    ]
+      "Git history and shared tool caches"
+    ],
+    "workspace_after_bytes": 7550410,
+    "files_after": 946,
+    "measurement": "Sum of file lengths, including .git, after whitelist cleanup and before final documentation and delivery commit. Externally blocked directories are not counted as freed.",
+    "old_workspace_databases_found": 0
   },
   "delivery": {
     "branch": "main",
-    "initial_local_branches": ["main"],
-    "initial_remote_branches": ["main"],
-    "branch_action": "Fetch and verify existing main; no extra branches required merging or deletion.",
+    "initial_local_branches": [
+      "main"
+    ],
+    "initial_remote_branches": [
+      "main"
+    ],
+    "branch_action": "Only main exists; preserve history and push a normal commit, then verify remote branches again.",
     "release_published": false
   }
 }

@@ -3,7 +3,33 @@ package accounting
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/sck03/sing-box-vpn/internal/domain"
 )
+
+func TestCredentialSummariesDoNotDecodeSecrets(t *testing.T) {
+	s, _ := fixture(t, 1000)
+	c := domain.Credential{ID: "c", AccountID: "alice", RuntimeID: "normal", InboundID: "in", Protocol: "vless", Generation: 1, UUID: "00000000-0000-4000-8000-000000000001"}
+	if err := s.BindBatch(t.Context(), []domain.Credential{c}); err != nil {
+		t.Fatal(err)
+	}
+	// Keep valid JSON for the identity index, but make its UUID undecodable as
+	// a credential. The metadata-only repair view must remain usable.
+	if _, err := s.db.Exec(`UPDATE credentials SET secret='{"uuid":123}' WHERE id='c'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AccountCredentials(t.Context(), "alice", "normal"); err == nil {
+		t.Fatal("fixture did not exercise a broken credential payload")
+	}
+	rows, err := s.AccountCredentialSummaries(t.Context(), "alice", "normal")
+	if err != nil || len(rows) != 1 || rows[0].ID != "c" || rows[0].Generation != 1 || rows[0].InboundID != "in" {
+		t.Fatal(rows, err)
+	}
+	rows, err = s.AccountCredentialSummaries(t.Context(), "alice", "vpngate")
+	if err != nil || len(rows) != 0 {
+		t.Fatal("scope leak", rows, err)
+	}
+}
 
 // Compare the old runtime-wide secret read with a single membership lookup
 // against identical rows. Only the indexed query is used by the worker.

@@ -136,7 +136,10 @@ func (m *Meter) Open(ctx context.Context, user, inbound string, closer io.Closer
 	if err = m.store.db.QueryRowContext(ctx, `SELECT 1 FROM credentials WHERE id=? AND generation=? AND runtime=? AND inbound=?`, credential, generation, m.runtime, inbound).Scan(&binding); err != nil {
 		return nil, ErrDenied
 	}
-	u, err := m.store.authorize(ctx, credential, generation, time.Now(), true)
+	// Capture before the query: a concurrent policy change must invalidate this
+	// snapshot, and query latency must not extend its authorization lifetime.
+	now, epoch := time.Now(), m.store.authorizationEpoch.Load()
+	u, err := m.store.authorize(ctx, credential, generation, now, true)
 	if err != nil {
 		return nil, err
 	}
@@ -155,6 +158,7 @@ func (m *Meter) Open(ctx context.Context, user, inbound string, closer io.Closer
 	a := m.auth[user]
 	if a == nil {
 		a = &authorization{credential: credential, generation: generation}
+		a.setSnapshot(u, now, epoch)
 		m.auth[user] = a
 	}
 	h := &Handle{meter: m, pool: p, auth: a, closer: closer}

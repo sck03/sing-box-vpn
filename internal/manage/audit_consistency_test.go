@@ -17,7 +17,7 @@ func TestStateRolesDoNotExposeCredentialFieldFamilies(t *testing.T) {
 	s, config, admin := platformFixture(t, root, core)
 	config.Subscriptions.Templates[0].Origin = &sub.TemplateOrigin{SourceURL: "https://example.invalid/template?token=sentinel-origin", Format: "rule-list"}
 	config.Subscriptions.Templates[0].ProbeURL = "https://example.invalid/probe?key=sentinel-probe"
-	config.App.Advanced.Outbounds = []Object{{"type": "hysteria2", "obfs": Object{"password": "sentinel-obfs"}, "obfs_password": "sentinel-flat"}}
+	config.App.Advanced.Outbounds = []Object{{"type": "hysteria2", "obfs": Object{"password": "sentinel-obfs"}, "obfs_password": "sentinel-flat", "tls": Object{"client_key": []string{"sentinel-client-key"}}}}
 	config.Gateway["sources"] = []string{"https://example.invalid/nodes?token=sentinel-gateway"}
 	if _, err := s.Store.Queue(t.Context(), "apply", domain.TaskSubmission{Actor: "admin", Source: domain.TaskUser}, []byte(`{}`), 1, mustJSON(t, config)); err != nil {
 		t.Fatal(err)
@@ -44,8 +44,11 @@ func TestStateRolesDoNotExposeCredentialFieldFamilies(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, panelRequest("GET", "/api/config", nil, admin))
-	if w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte("sentinel-origin")) || !bytes.Contains(w.Body.Bytes(), []byte("sentinel-gateway")) {
+	if w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte("sentinel-origin")) || !bytes.Contains(w.Body.Bytes(), []byte("sentinel-gateway")) || !bytes.Contains(w.Body.Bytes(), []byte("sentinel-client-key")) {
 		t.Fatal("admin secret view lost", w.Code)
+	}
+	if diagnostic := validationDiagnostic([]byte("invalid sentinel-client-key"), mustJSON(t, config)); bytes.Contains([]byte(diagnostic), []byte("sentinel-client-key")) {
+		t.Fatal("diagnostic leaked inline client key")
 	}
 }
 

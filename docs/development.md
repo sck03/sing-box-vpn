@@ -25,7 +25,7 @@ go build -tags with_quic,with_utls,with_wireguard,with_gvisor -o .build/managed-
 本次相关前端入口：
 
 ```bash
-npm test -- test-panel-network-editors.mjs test-panel-backup.mjs test-panel-contracts.mjs test-panel-navigation.mjs test-panel-task-requests.mjs test-panel-submissions.mjs
+npm test -- test-panel-network-editors.mjs test-panel-workflows.mjs test-panel-contracts.mjs test-panel-navigation.mjs test-panel-quality.mjs
 npm run typecheck
 ```
 
@@ -33,6 +33,7 @@ npm run typecheck
 - backup：恢复预览不覆盖新窗口，预览摘要随应用上传，响应丢失后的重试沿用原编号；口令不进入浏览器存储。
 - submissions：响应丢失后的重试编号、会话重载与退出清理、管理员/订阅者/任务保留策略保存及 TOTP 密钥生成的页面与弹窗归属。
 - workflows/lifecycle：共享表单、迟到结果回看、加载弹窗取消和竞争归属。
+- workflows 还覆盖分享响应丢失提示、重新签发及切页/替换窗口/退出登录后的结果归属；network-editors 覆盖三种 Reality 出站的无损保存、uTLS 必选和 Hysteria2 仅跳跃端口。
 - state-sync：资源状态失效、隐藏页、局部刷新和生效/草稿分离。
 - network-editors：当前核心单值/数组契约、direct 解析器无损编辑、常用路由动作表单创建、默认路由与 bypass 无损保存、连续对端编辑后再编辑父端点、离页旧表单拒绝提交。真实浏览器套件另负责原生提交与指针交互。
 - checkJs 覆盖全部面板 JS；contracts 检查命令正反例，boundaries 对列出的请求和状态边界开启 strict。不能把它描述为全前端严格类型检查。
@@ -113,7 +114,7 @@ GitHub 工作流保留完整发行验证。提交到 main 不等于生产部署�
 ./scripts/clean-dev.ps1 -Dependencies -Tools
 ```
 
-脚本限定 `.test`、`.build`、`.cleanup-manual`，可选 node_modules 和 `.tools`；先校验绝对路径、链接及运行进程。日志、截图、旧测试数据库、旧程序与缓存可随这些目录删除。外部审查临时目录须单独确认完整绝对路径与所有权，不扫描或清理全局缓存、真实部署数据库及其他项目目录。被系统策略拒绝的清理须报告，不能计入释放量。
+脚本限定 `.test`、`.build`、`.cleanup-manual` 和 `scripts/__pycache__`，可选 node_modules 和 `.tools`；先校验绝对路径、链接及运行进程。日志、截图、旧测试数据库、旧程序与缓存可随这些目录删除。外部审查临时目录须单独确认完整绝对路径与所有权，不扫描或清理全局缓存、真实部署数据库及其他项目目录。被系统策略拒绝的清理须报告，不能计入释放量。
 
 保留当前源码、必要回归、文档引用的示例图、紧凑验收摘要及许可证。历史测试输出以摘要代替整份日志，避免把可执行文件、数据库、截图或下载包提交到 Git。清理后用 npm ci 与固定 Go 工具链恢复环境。
 

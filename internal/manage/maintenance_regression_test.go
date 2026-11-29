@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,31 @@ import (
 
 	"github.com/sck03/sing-box-vpn/internal/domain"
 )
+
+func TestMaintenanceStorageFailureDoesNotStopPanel(t *testing.T) {
+	s, err := OpenPlatform(t.TempDir(), "", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Store.Initialize(t.Context(), []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
+	defer cancel()
+	if err := s.runMaintenance(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("maintenance failure escaped instead of awaiting retry/cancellation", err)
+	}
+	for _, issue := range s.health.snapshot() {
+		if issue.Operation == "external-task-expiry" {
+			return
+		}
+	}
+	t.Fatal("maintenance failure was not exposed in health")
+}
 
 func TestPublishedCredentialsDoNotPollStoppedServices(t *testing.T) {
 	s, err := OpenPlatform(t.TempDir(), "", "", false)

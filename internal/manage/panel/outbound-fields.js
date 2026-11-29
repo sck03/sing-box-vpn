@@ -33,7 +33,8 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       type: "number",
       min: 1,
       max: 65535,
-      required: true,
+      required: (v) =>
+        !capabilities[v.type]?.port_hopping || !v.server_ports?.length,
       visible: has("server"),
     },
     {
@@ -146,25 +147,31 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       key: "tls.reality.enabled",
       label: "使用 Reality",
       type: "bool",
-      visible: (v) => v.type === "vless" && v.tls?.enabled,
+      visible: (v) => capabilities[v.type]?.reality && tlsActive(v),
     },
     {
       key: "tls.reality.public_key",
       label: "Reality 公钥",
       required: true,
       visible: (v) =>
-        v.type === "vless" && v.tls?.enabled && v.tls?.reality?.enabled,
+        capabilities[v.type]?.reality &&
+        tlsActive(v) &&
+        v.tls?.reality?.enabled,
     },
     {
       key: "tls.reality.short_id",
       label: "Reality Short ID",
       visible: (v) =>
-        v.type === "vless" && v.tls?.enabled && v.tls?.reality?.enabled,
+        capabilities[v.type]?.reality &&
+        tlsActive(v) &&
+        v.tls?.reality?.enabled,
     },
     {
       key: "tls.utls.enabled",
       label: "浏览器 TLS 指纹",
       type: "bool",
+      required: (v) => v.tls?.reality?.enabled === true,
+      help: "使用 Reality 时必须启用。",
       visible: (v) => utlsProtocols.includes(v.type) && tlsActive(v),
     },
     {
@@ -229,7 +236,7 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       label: "Hysteria2 跳跃端口",
       type: "csv",
       help: "例如 31000:31100、31200:31200；留空使用固定端口。",
-      visible: (v) => v.type === "hysteria2",
+      visible: has("port_hopping"),
     },
     {
       key: "obfs.type",
@@ -329,7 +336,7 @@ export function normalizeOutbound(v, previous, capabilities) {
     delete v.congestion_control;
     delete v.udp_relay_mode;
   }
-  if (v.type !== "hysteria2") delete v.server_ports;
+  if (!capability.port_hopping) delete v.server_ports;
   if (v.type !== "hysteria2" || !v.obfs?.type) delete v.obfs;
   for (const key of [
     "idle_session_check_interval",
@@ -343,7 +350,7 @@ export function normalizeOutbound(v, previous, capabilities) {
   }
   if (!capability.tls || !v.tls?.enabled) delete v.tls;
   if (v.tls) {
-    if (v.type !== "vless" || !v.tls.reality?.enabled) delete v.tls.reality;
+    if (!capability.reality || !v.tls.reality?.enabled) delete v.tls.reality;
     if (!capability.utls || !v.tls.utls?.enabled) delete v.tls.utls;
   }
   if (!["vless", "vmess"].includes(v.type) || !v.transport?.type)

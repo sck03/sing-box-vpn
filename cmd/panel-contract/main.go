@@ -199,7 +199,7 @@ func main() {
 		reflect.TypeFor[manage.PlatformConfig](), reflect.TypeFor[manage.ConfigurationSave](), reflect.TypeFor[manage.ConfigurationState](), reflect.TypeFor[manage.ConfigurationPreview](), reflect.TypeFor[manage.OutputPreview](), reflect.TypeFor[manage.OutputPreviewRequest](), reflect.TypeFor[manage.QueuedTask](), reflect.TypeFor[application.TaskCommand](),
 		reflect.TypeFor[domain.Account](), reflect.TypeFor[domain.Credential](), reflect.TypeFor[accounting.Usage](), reflect.TypeFor[accounting.Grant](),
 		reflect.TypeFor[application.AccountCommand](), reflect.TypeFor[application.AccountExportRequest](), reflect.TypeFor[manage.AccountExportResponse](), reflect.TypeFor[application.SubscriptionCommand](), reflect.TypeFor[controlstore.Task](), reflect.TypeFor[adminauth.Session](), reflect.TypeFor[runtimeconfig.Capabilities](),
-		reflect.TypeFor[manage.CredentialSummary](), reflect.TypeFor[domain.CredentialPublication](), reflect.TypeFor[controlstore.TaskPage](), reflect.TypeFor[controlstore.TaskCounts](),
+		reflect.TypeFor[domain.CredentialSummary](), reflect.TypeFor[domain.CredentialPublication](), reflect.TypeFor[controlstore.TaskPage](), reflect.TypeFor[controlstore.TaskCounts](),
 		reflect.TypeFor[vpngate.Status](),
 	} {
 		describe(t)
@@ -248,7 +248,8 @@ func main() {
 		{"/api/accounts", reflect.TypeFor[manage.AccountSave](), reflect.TypeFor[manage.ActionResult]()},
 		{"/api/accounts/archive", reflect.TypeFor[manage.AccountArchive](), reflect.TypeFor[manage.ActionResult]()},
 		{"/api/grants", reflect.TypeFor[accounting.Grant](), reflect.TypeFor[manage.ShareCreated]()},
-		{"/api/grants/revoke", reflect.TypeFor[manage.GrantRevoke](), reflect.TypeFor[manage.ActionResult]()},
+		{"/api/grants/revoke", reflect.TypeFor[manage.GrantIdentity](), reflect.TypeFor[manage.ActionResult]()},
+		{"/api/grants/reissue", reflect.TypeFor[manage.GrantIdentity](), reflect.TypeFor[manage.ShareCreated]()},
 		{"/api/subscribers", reflect.TypeFor[accounting.Subscriber](), reflect.TypeFor[manage.ActionResult]()},
 		{"/api/panel/settings", reflect.TypeFor[manage.PanelSettingsInput](), reflect.TypeFor[manage.PanelSettingsSaved]()},
 		{"/api/panel/settings/preview", reflect.TypeFor[manage.PanelSettingsInput](), reflect.TypeFor[manage.PanelSettingsPreview]()},

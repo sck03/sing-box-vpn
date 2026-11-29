@@ -17,6 +17,7 @@ export const capabilitiesFixture = {
       vless: {
         tls: true,
         utls: true,
+        reality: true,
         server: true,
         domain_resolver: true,
         detour: true,
@@ -24,6 +25,7 @@ export const capabilitiesFixture = {
       vmess: {
         tls: true,
         utls: true,
+        reality: true,
         server: true,
         domain_resolver: true,
         detour: true,
@@ -32,6 +34,7 @@ export const capabilitiesFixture = {
         tls: true,
         required_tls: true,
         utls: true,
+        reality: true,
         server: true,
         domain_resolver: true,
         detour: true,
@@ -39,6 +42,7 @@ export const capabilitiesFixture = {
       hysteria2: {
         tls: true,
         required_tls: true,
+        port_hopping: true,
         server: true,
         domain_resolver: true,
         detour: true,

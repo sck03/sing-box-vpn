@@ -301,6 +301,10 @@ export interface Grant {
   state: string;
 }
 
+export interface GrantIdentity {
+  id: string;
+}
+
 export interface GrantOptions {
   listener_enabled: boolean;
   public_url: string;
@@ -314,10 +318,6 @@ export interface GrantPage {
   total: number;
   offset: number;
   limit: number;
-}
-
-export interface GrantRevoke {
-  id: string;
 }
 
 export interface InboundPreparation {
@@ -357,7 +357,8 @@ export interface MutationContracts {
   "/api/accounts": { input: AccountSave; result: ActionResult };
   "/api/accounts/archive": { input: AccountArchive; result: ActionResult };
   "/api/grants": { input: Grant; result: ShareCreated };
-  "/api/grants/revoke": { input: GrantRevoke; result: ActionResult };
+  "/api/grants/revoke": { input: GrantIdentity; result: ActionResult };
+  "/api/grants/reissue": { input: GrantIdentity; result: ShareCreated };
   "/api/subscribers": { input: Subscriber; result: ActionResult };
   "/api/panel/settings": { input: PanelSettingsInput; result: PanelSettingsSaved };
   "/api/panel/settings/preview": { input: PanelSettingsInput; result: PanelSettingsPreview };
@@ -386,6 +387,8 @@ export interface OutboundFields {
   tls: boolean;
   required_tls: boolean;
   utls: boolean;
+  reality: boolean;
+  port_hopping: boolean;
 }
 
 export interface OutboundOption {

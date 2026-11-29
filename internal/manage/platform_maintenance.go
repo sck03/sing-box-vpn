@@ -3,6 +3,8 @@ package manage
 import (
 	"context"
 	"time"
+
+	"github.com/sck03/sing-box-vpn/internal/database"
 )
 
 // Maintenance has one bounded worker. Host transitions still share the service
@@ -12,6 +14,7 @@ func (s *PlatformService) runMaintenance(ctx context.Context) error {
 	defer timer.Stop()
 	nextHost, nextSchedules, nextCredentials := time.Time{}, time.Time{}, time.Time{}
 	credentialDelay := 5 * time.Second
+	scheduleDelay := 5 * time.Second
 	for {
 		select {
 		case <-ctx.Done():
@@ -19,18 +22,13 @@ func (s *PlatformService) runMaintenance(ctx context.Context) error {
 		case <-timer.C:
 		}
 		if time.Now().After(nextSchedules) {
-			schedule, stop := context.WithTimeout(ctx, 30*time.Second)
-			s.schedulerResult(schedule, "panel-restart", s.reconcilePanelRestart(schedule))
-			s.schedulerResult(schedule, "program-upgrade", s.reconcileProgramUpgrade(schedule))
-			err := s.Store.ExpireExternal(schedule, time.Now().Add(-upgradeWaitBudget))
-			if err == nil {
-				s.schedulerResult(schedule, "subscription-schedule", s.scheduleSubscriptions(schedule))
+			if s.checkScheduledWork(ctx) {
+				nextSchedules = time.Now().Add(scheduleDelay)
+				scheduleDelay = min(scheduleDelay*2, time.Minute)
+			} else {
+				scheduleDelay = 5 * time.Second
+				nextSchedules = time.Now().Add(time.Minute)
 			}
-			stop()
-			if err != nil {
-				return err
-			}
-			nextSchedules = time.Now().Add(time.Minute)
 		}
 		if time.Now().After(nextCredentials) {
 			reconcile, stop := context.WithTimeout(ctx, 60*time.Second)
@@ -63,4 +61,34 @@ func (s *PlatformService) runMaintenance(ctx context.Context) error {
 		}
 		timer.Reset(max(0, time.Until(next)))
 	}
+}
+
+// Independent budgets prevent a slow receipt check from cancelling unrelated
+// maintenance. Failures stay visible and retry without shutting down the panel.
+func (s *PlatformService) checkScheduledWork(ctx context.Context) bool {
+	jobs := []struct {
+		name string
+		run  func(context.Context) error
+	}{
+		{"panel-restart", s.reconcilePanelRestart},
+		{"program-upgrade", s.reconcileProgramUpgrade},
+		{"external-task-expiry", func(ctx context.Context) error {
+			return database.Retry(ctx, func(query context.Context) error {
+				return s.Store.ExpireExternal(query, time.Now().Add(-upgradeWaitBudget))
+			})
+		}},
+		{"subscription-schedule", s.scheduleSubscriptions},
+	}
+	failed := false
+	for _, job := range jobs {
+		if ctx.Err() != nil {
+			return true
+		}
+		child, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err := job.run(child)
+		cancel()
+		s.schedulerResult(ctx, job.name, err)
+		failed = failed || err != nil
+	}
+	return failed
 }

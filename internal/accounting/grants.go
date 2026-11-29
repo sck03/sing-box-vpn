@@ -79,9 +79,7 @@ func (s *Store) CreateGrant(ctx context.Context, g Grant) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var b [32]byte
-	rand.Read(b[:])
-	token := hex.EncodeToString(b[:])
+	token := newGrantToken()
 	outputs, err := json.Marshal(g.Outputs)
 	if err != nil {
 		return "", err
@@ -149,6 +147,36 @@ func readGrant(row scanner) (g Grant, err error) {
 }
 
 const grantColumns = `id,account,scope,profiles,outputs,expires,max_downloads,downloads,revoked`
+
+func newGrantToken() string {
+	var b [32]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// GrantByID exposes metadata for administrator workflows, never the token hash.
+func (s *Store) GrantByID(ctx context.Context, id string) (Grant, error) {
+	return readGrant(s.db.QueryRowContext(ctx, `SELECT `+grantColumns+` FROM download_grants WHERE id=?`, id))
+}
+
+// ReissueGrant atomically invalidates the previous address. Reissuing never
+// resets download counts, extends expiry or reactivates a revoked grant.
+func (s *Store) ReissueGrant(ctx context.Context, id string) (string, error) {
+	token := newGrantToken()
+	now := time.Now().Unix()
+	r, err := s.db.ExecContext(ctx, `UPDATE download_grants SET hash=?,updated=? WHERE id=? AND revoked=0 AND (expires IS NULL OR expires>?) AND (max_downloads IS NULL OR downloads<max_downloads)`, grantHash(token), now, id, now)
+	if err != nil {
+		return "", err
+	}
+	n, err := r.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if n != 1 {
+		return "", ErrDenied
+	}
+	return token, nil
+}
 
 func (s *Store) RevokeGrant(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE download_grants SET revoked=1,updated=? WHERE id=? AND revoked=0`, time.Now().Unix(), id)

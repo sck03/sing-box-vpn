@@ -179,6 +179,19 @@ func TestShareReadinessMatchesDownloadAfterUnbind(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String(), err)
 	}
+	for range 2 {
+		previous := result.Token
+		w = httptest.NewRecorder()
+		request = panelRequest("POST", "/api/grants/reissue", mustJSON(t, GrantIdentity{ID: "share"}), admin)
+		request.AddCookie(&http.Cookie{Name: "__Host-sbvpn", Value: admin.Token})
+		handler.ServeHTTP(w, request)
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || w.Code != 200 || result.Token == previous {
+			t.Fatal("share response recovery failed", w.Code, err)
+		}
+		if _, err := s.Accounts.LookupGrant(t.Context(), previous); !errors.Is(err, accounting.ErrDenied) {
+			t.Fatal("reissued share retained old address", err)
+		}
+	}
 	u, err := s.Accounts.VisibleAccount(t.Context(), "share", time.Now())
 	if err != nil || u.StartedAt != nil {
 		t.Fatal("share activated first use", u, err)

@@ -51,6 +51,10 @@ export async function overview(ctx) {
     const names = {
       "credential-publication": "凭据发布",
       "subscription-schedule": "订阅调度",
+      "external-task-expiry": "外部任务收尾",
+      "task-claim-control": "配置任务队列",
+      "task-claim-subscription": "订阅任务队列",
+      "task-claim-probe": "探测任务队列",
       "panel-restart": "面板重启",
       "program-upgrade": "程序更新",
       "tunnel-sync": "隧道同步",

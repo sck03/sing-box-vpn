@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"context"
 	"errors"
 	"github.com/sck03/sing-box-vpn/internal/accounting"
 	"github.com/sck03/sing-box-vpn/internal/application"
@@ -13,6 +14,11 @@ import (
 	"strings"
 	"time"
 )
+
+// A cold export may invoke the validator. Bound the whole request, then leave
+// transport time to report failure or send the completed bounded artifact.
+const downloadRequestTimeout = 60 * time.Second
+const downloadWriteTimeout = downloadRequestTimeout + 10*time.Second
 
 func (service AccountService) ServeDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -131,6 +137,9 @@ func unifiedDownloadHandler(service AccountService) http.Handler {
 	outputs := subscriptionHandlerView(service)
 	downloads := make(httpserver.Gate, 4)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), downloadRequestTimeout)
+		defer cancel()
+		r = r.WithContext(ctx)
 		if strings.HasPrefix(r.URL.Path, "/u/") {
 			release, ok := downloads.Enter(w)
 			if !ok {

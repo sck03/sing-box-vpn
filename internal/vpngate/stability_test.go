@@ -173,7 +173,11 @@ func TestUnchangedHealthStatusDoesNotRewriteDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := m.snapshot().Updated
+	// Simulate an earlier probe without assuming consecutive clock reads differ.
+	m.mu.Lock()
+	m.status.Updated = time.Unix(1, 0)
+	first := m.status.Updated
+	m.mu.Unlock()
 	m.setStatus("ready", "verified", node, geo)
 	after, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(before, after) {

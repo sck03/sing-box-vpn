@@ -105,46 +105,48 @@ func (s *PlatformService) serveGrants(w http.ResponseWriter, r *http.Request, ac
 				if !audit("download-grant", g.ID) {
 					return true
 				}
-				var token string
 				var options GrantOptions
 				options, err = s.grantOptions(ctx, access.publicURL)
 				if err == nil {
-					err = options.validate(g.Outputs)
-				}
-				if err == nil {
-					err = s.validateShare(ctx, g)
-				}
-				if err == nil {
-					token, err = s.Accounts.CreateGrant(ctx, g)
-				}
-				if err == nil {
-					origin := options.PublicURL
-					urls := []string{}
-					for _, id := range g.Outputs {
-						urls = append(urls, origin+"/s/"+token+"/"+id)
+					var result ShareCreated
+					result, err = (shareService{s.accountService(), options}).create(ctx, g)
+					if err == nil {
+						jsonResponse(w, result)
+						return true
 					}
-					userURL := ""
-					if g.AccountID != "" {
-						userURL = origin + "/user#" + token
-					}
-					jsonResponse(w, ShareCreated{Token: token, UserURL: userURL, URLs: urls})
-					return true
 				}
 			}
 			platformError(w, err)
 			return true
 		}
 	}
-	if path == "/api/grants/revoke" && r.Method == "POST" {
+	if (path == "/api/grants/revoke" || path == "/api/grants/reissue") && r.Method == "POST" {
 		if !require(admin) {
 			return true
 		}
-		var v GrantRevoke
+		var v GrantIdentity
 		if err = decodeRequest(w, r, &v, 1024); err == nil {
-			if !audit("grant-revoke", v.ID) {
+			action := "grant-revoke"
+			if path == "/api/grants/reissue" {
+				action = "grant-reissue"
+			}
+			if !audit(action, v.ID) {
 				return true
 			}
-			err = s.Accounts.RevokeGrant(ctx, v.ID)
+			if path == "/api/grants/reissue" {
+				var options GrantOptions
+				options, err = s.grantOptions(ctx, access.publicURL)
+				if err == nil {
+					var result ShareCreated
+					result, err = (shareService{s.accountService(), options}).reissue(ctx, v.ID)
+					if err == nil {
+						jsonResponse(w, result)
+						return true
+					}
+				}
+			} else {
+				err = s.Accounts.RevokeGrant(ctx, v.ID)
+			}
 		}
 		if err != nil {
 			platformError(w, err)

@@ -35,12 +35,14 @@ const submit = async (form) => {
   await tick();
 };
 const { formDialog } = await import("../internal/manage/panel/form-dialog.js");
-const { ruleFields, cleanRule } =
-  await import("../internal/manage/panel/network-fields.js");
+const { ruleFields, cleanRule } = await import(
+  "../internal/manage/panel/network-fields.js"
+);
 const { outbounds } = await import("../internal/manage/panel/outbounds.js");
 const { pageContext } = await import("../internal/manage/panel/lifecycle.js");
-const { outboundFields, normalizeOutbound } =
-  await import("../internal/manage/panel/outbound-fields.js");
+const { outboundFields, normalizeOutbound } = await import(
+  "../internal/manage/panel/outbound-fields.js"
+);
 
 for (const resolver of [
   "dns-local",
@@ -76,6 +78,91 @@ for (const resolver of [
   );
   await submit(form.form);
   assert.deepEqual(result, value, "ordinary edit lost the direct resolver");
+}
+
+for (const type of ["vless", "vmess", "anytls"]) {
+  const value = {
+    type,
+    tag: type,
+    server: "example.com",
+    server_port: 443,
+    ...(type === "anytls"
+      ? { password: "example-password" }
+      : { uuid: "00000000-0000-4000-8000-000000000001" }),
+    tls: {
+      enabled: true,
+      utls: { enabled: true, fingerprint: "chrome" },
+      reality: {
+        enabled: true,
+        public_key: "test-public-key",
+        short_id: "1234",
+      },
+      client_key: ["test-private-key"],
+    },
+  };
+  let saved;
+  const fields = capabilitiesFixture.runtime.outbound_fields;
+  const editor = formDialog(
+    "Reality",
+    outboundFields([type], [], [], fields),
+    value,
+    (next) => {
+      saved = normalizeOutbound(next, value, fields);
+    },
+    true,
+  );
+  assert(!editor.input("tls.reality.enabled").disabled);
+  editor.input("tls.utls.enabled").checked = false;
+  editor.refresh();
+  assert(!editor.form.checkValidity(), "Reality accepted disabled uTLS");
+  editor.input("tls.utls.enabled").checked = true;
+  editor.refresh();
+  editor.setValue("tag", "edited-" + type);
+  await submit(editor.form);
+  assert.deepEqual(
+    saved.tls.reality,
+    value.tls.reality,
+    `${type} lost Reality on ordinary edit`,
+  );
+  assert.deepEqual(saved.tls.client_key, value.tls.client_key);
+}
+
+{
+  const value = {
+    type: "hysteria2",
+    tag: "hopping",
+    server: "example.com",
+    server_ports: ["31000:31100"],
+    password: "test",
+    tls: { enabled: true },
+  };
+  let saved;
+  const fields = capabilitiesFixture.runtime.outbound_fields;
+  const editor = formDialog(
+    "跳跃端口",
+    outboundFields([value.type], [], [], fields),
+    value,
+    (next) => {
+      saved = normalizeOutbound(next, value, fields);
+    },
+    true,
+  );
+  assert(!editor.input("server_port").required);
+  await submit(editor.form);
+  assert.deepEqual(saved.server_ports, value.server_ports);
+  assert(!saved.server_port, "hopping-only form invented a fixed port");
+  const empty = formDialog(
+    "端口必填",
+    outboundFields([value.type], [], [], fields),
+    { ...value, server_ports: [] },
+    () => {},
+    true,
+  );
+  assert(
+    !empty.form.checkValidity(),
+    "Hysteria2 accepted no fixed or hopping port",
+  );
+  dialog.close();
 }
 
 for (const rule of [

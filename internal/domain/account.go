@@ -38,6 +38,16 @@ type Account struct {
 	Period          PeriodPolicy `json:"period"`
 }
 
+// CredentialSummary is the public binding projection; it cannot carry secrets.
+type CredentialSummary struct {
+	ID         string `json:"id"`
+	AccountID  string `json:"account_id"`
+	RuntimeID  string `json:"runtime_id"`
+	InboundID  string `json:"inbound_id"`
+	Protocol   string `json:"protocol"`
+	Generation int64  `json:"generation"`
+}
+
 type Credential struct {
 	ID         string `json:"id"`
 	AccountID  string `json:"account_id"`

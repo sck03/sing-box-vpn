@@ -11,6 +11,7 @@ import (
 
 	"github.com/sck03/sing-box-vpn/internal/application"
 	"github.com/sck03/sing-box-vpn/internal/controlstore"
+	"github.com/sck03/sing-box-vpn/internal/database"
 )
 
 // Configuration, subscription publication and probes each have a bounded lane.
@@ -44,8 +45,17 @@ func (s *PlatformService) runLane(ctx context.Context, lane string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		task, err := s.Store.ClaimLane(ctx, lane)
+		var task controlstore.ClaimedTask
+		err := database.Retry(ctx, func(query context.Context) (err error) {
+			task, err = s.Store.ClaimLane(query, lane)
+			return err
+		})
+		issue := err
 		if errors.Is(err, sql.ErrNoRows) {
+			issue = nil
+		}
+		s.backgroundResult("task-claim-"+lane, issue)
+		if errors.Is(err, sql.ErrNoRows) || database.Transient(err) {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -58,11 +68,18 @@ func (s *PlatformService) runLane(ctx context.Context, lane string) error {
 			return err
 		}
 		if task.Kind == "account" {
-			followers, claimErr := s.Store.ClaimAccountFollowers(ctx, task.ID)
+			var followers []controlstore.ClaimedTask
+			claimErr := database.Retry(ctx, func(query context.Context) (err error) {
+				followers, err = s.Store.ClaimAccountFollowers(query, task.ID)
+				return err
+			})
 			if claimErr != nil {
-				return claimErr
+				// No account mutation has run. Finalize this claim instead of
+				// leaving its lane permanently occupied by an unstarted batch.
+				err = s.finishTask(task.Task, errors.New("account batch could not start; inspect database health before retrying"))
+			} else {
+				err = s.runAccountBatch(ctx, append([]controlstore.ClaimedTask{task}, followers...))
 			}
-			err = s.runAccountBatch(ctx, append([]controlstore.ClaimedTask{task}, followers...))
 		} else {
 			err = s.runTask(ctx, task)
 		}
@@ -114,7 +131,7 @@ func (s *PlatformService) runTask(ctx context.Context, task controlstore.Claimed
 func (s *PlatformService) finishTask(task controlstore.Task, err error) error {
 	finish, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
-	finishErr := s.Store.Finish(finish, task.ID, err)
+	finishErr := database.Retry(finish, func(ctx context.Context) error { return s.Store.Finish(ctx, task.ID, err) })
 	result := "success"
 	if err != nil || finishErr != nil {
 		result = "failed"

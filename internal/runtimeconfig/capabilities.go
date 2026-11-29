@@ -25,14 +25,16 @@ type OutboundFields struct {
 	TLS            bool `json:"tls"`
 	RequiredTLS    bool `json:"required_tls"`
 	UTLS           bool `json:"utls"`
+	Reality        bool `json:"reality"`
+	PortHopping    bool `json:"port_hopping"`
 }
 
 func Supported() Capabilities {
 	fields := map[string]OutboundFields{
 		"direct": {DomainResolver: true}, "selector": {}, "urltest": {}, "socks": {},
-		"vless": {TLS: true, UTLS: true}, "vmess": {TLS: true, UTLS: true},
-		"hysteria2": {TLS: true, RequiredTLS: true}, "tuic": {TLS: true, RequiredTLS: true},
-		"anytls": {TLS: true, RequiredTLS: true, UTLS: true},
+		"vless": {TLS: true, UTLS: true, Reality: true}, "vmess": {TLS: true, UTLS: true, Reality: true},
+		"hysteria2": {TLS: true, RequiredTLS: true, PortHopping: true}, "tuic": {TLS: true, RequiredTLS: true},
+		"anytls": {TLS: true, RequiredTLS: true, UTLS: true, Reality: true},
 	}
 	for _, kind := range []string{"socks", "vless", "vmess", "hysteria2", "tuic", "anytls"} {
 		f := fields[kind]

@@ -7,6 +7,7 @@ import (
 
 	"github.com/sck03/sing-box-vpn/internal/accounting"
 	"github.com/sck03/sing-box-vpn/internal/application"
+	"github.com/sck03/sing-box-vpn/internal/domain"
 	qrcode "github.com/skip2/go-qrcode"
 )
 
@@ -202,7 +203,7 @@ func (s *PlatformService) serveAccounts(w http.ResponseWriter, r *http.Request, 
 		if !require(admin) {
 			return true
 		}
-		var credentials []CredentialSummary
+		var credentials []domain.CredentialSummary
 		credentials, err = s.accountService().Credentials(ctx, r.URL.Query().Get("id"), r.URL.Query().Get("scope"))
 		if err != nil {
 			platformError(w, err)

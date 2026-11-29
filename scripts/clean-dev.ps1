@@ -12,7 +12,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $cleanupRoot 'go.mod')) -or
     throw 'Run the cleanup script from a project checkout.'
 }
 $cleanupPrefix = $cleanupRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-$cleanupNames = @('.test', '.build', '.cleanup-manual')
+$cleanupNames = @('.test', '.build', '.cleanup-manual', 'scripts/__pycache__')
 if ($Dependencies) { $cleanupNames += 'node_modules' }
 if ($Tools) { $cleanupNames += '.tools' }
 elseif ($BrowserTools) { $cleanupNames += '.tools/python313-packages' }

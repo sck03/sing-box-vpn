@@ -93,6 +93,7 @@ func TestPanelRolesOriginHostAndCSRF(t *testing.T) {
 		{"viewer certificate preparation", "POST", "/api/certificates/prepare", viewer, nil, 403},
 		{"viewer template import", "POST", "/api/subscription-templates/import", viewer, nil, 403},
 		{"viewer options", "GET", "/api/account-options", viewer, nil, 403},
+		{"viewer grant reissue", "POST", "/api/grants/reissue", viewer, nil, 403},
 		{"viewer inbound options", "GET", "/api/inbound-options?scope=normal", viewer, nil, 403},
 		{"viewer export port options", "GET", "/api/accounts/ports?id=alice", viewer, nil, 403},
 		{"admin inbound options", "GET", "/api/inbound-options?scope=normal", admin, nil, 200},

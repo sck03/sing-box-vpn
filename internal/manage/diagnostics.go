@@ -11,7 +11,7 @@ func secretField(key string) bool {
 	// credentials too: provenance/probe addresses can carry signed query strings.
 	key = strings.ToLower(key)
 	switch key {
-	case "uuid", "password", "passwords", "private", "token", "token_hash", "key", "secret", "secrets", "authorization", "headers", "url", "webhook", "content", "pre_shared_key":
+	case "uuid", "password", "passwords", "private", "token", "token_hash", "key", "client_key", "secret", "secrets", "authorization", "headers", "url", "webhook", "content", "pre_shared_key":
 		return true
 	}
 	for _, suffix := range []string{"_url", "_password", "_passwords", "_pass", "_token", "_token_hash", "_secret", "_secrets", "_private", "_private_key", "_key_pem"} {
