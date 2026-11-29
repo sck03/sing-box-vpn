@@ -31,7 +31,7 @@ func TestPublishedCredentialsDoNotPollStoppedServices(t *testing.T) {
 	if err = s.Accounts.CredentialsPublished(ctx, "normal", 1); err != nil {
 		t.Fatal(err)
 	}
-	version := s.statusVersion
+	version := s.overview.version
 	for range 3 {
 		if pending, err := s.Accounts.HasUnpublishedCredentials(ctx); err != nil || pending {
 			t.Fatal(pending, err)
@@ -42,8 +42,8 @@ func TestPublishedCredentialsDoNotPollStoppedServices(t *testing.T) {
 		}
 	}
 	publication, err := s.Accounts.CredentialPublication(ctx, "normal")
-	if err != nil || publication.Loaded != 0 || s.statusVersion != version {
-		t.Fatal(publication, s.statusVersion, err)
+	if err != nil || publication.Loaded != 0 || s.overview.version != version {
+		t.Fatal(publication, s.overview.version, err)
 	}
 }
 

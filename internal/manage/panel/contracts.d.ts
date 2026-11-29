@@ -380,6 +380,9 @@ export interface Option {
 }
 
 export interface OutboundFields {
+  server: boolean;
+  domain_resolver: boolean;
+  detour: boolean;
   tls: boolean;
   required_tls: boolean;
   utls: boolean;

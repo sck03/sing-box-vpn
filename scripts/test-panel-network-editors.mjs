@@ -35,11 +35,84 @@ const submit = async (form) => {
   await tick();
 };
 const { formDialog } = await import("../internal/manage/panel/form-dialog.js");
-const { ruleFields, cleanRule } = await import(
-  "../internal/manage/panel/network-fields.js"
-);
+const { ruleFields, cleanRule } =
+  await import("../internal/manage/panel/network-fields.js");
 const { outbounds } = await import("../internal/manage/panel/outbounds.js");
 const { pageContext } = await import("../internal/manage/panel/lifecycle.js");
+const { outboundFields, normalizeOutbound } =
+  await import("../internal/manage/panel/outbound-fields.js");
+
+for (const resolver of [
+  "dns-local",
+  { server: "dns-local", strategy: "ipv4_only" },
+]) {
+  const value = {
+    type: "direct",
+    tag: "direct-dns",
+    domain_resolver: resolver,
+  };
+  let result;
+  const form = formDialog(
+    "直连解析器",
+    outboundFields(
+      ["direct"],
+      [],
+      ["dns-local"],
+      capabilitiesFixture.runtime.outbound_fields,
+    ),
+    value,
+    (next) => {
+      result = normalizeOutbound(
+        next,
+        value,
+        capabilitiesFixture.runtime.outbound_fields,
+      );
+    },
+    true,
+  );
+  assert(
+    !form.input("domain_resolver").disabled,
+    "direct resolver is not editable",
+  );
+  await submit(form.form);
+  assert.deepEqual(result, value, "ordinary edit lost the direct resolver");
+}
+
+for (const rule of [
+  { action: "route-options", override_port: 8443 },
+  {
+    action: "resolve",
+    server: "dns-local",
+    strategy: "ipv4_only",
+    timeout: "5s",
+  },
+  { action: "sniff", sniffer: ["tls", "http"], timeout: "300ms" },
+  { action: "reject", method: "drop" },
+]) {
+  let result;
+  const form = formDialog(
+    "创建动作",
+    ruleFields([], ["direct"], capabilitiesFixture.runtime.route_actions),
+    {},
+    (next) => {
+      result = cleanRule(next);
+    },
+    true,
+  );
+  for (const [key, value] of Object.entries(rule)) form.setValue(key, value);
+  form.refresh();
+  await submit(form.form);
+  assert(result, "action could not be created in the form");
+  for (const [key, value] of Object.entries(rule))
+    assert.deepEqual(result[key], value);
+}
+assert.throws(() => cleanRule({ action: "route-options" }), /至少需要/);
+const transitioned = cleanRule(
+  { action: "sniff", override_port: 8443, outbound: "direct" },
+  { action: "route-options", override_port: 8443 },
+);
+assert.equal(transitioned.override_port, undefined);
+assert.equal(transitioned.outbound, undefined);
 
 for (const rule of [
   { domain_suffix: "example.com", inbound: "in1", outbound: "direct" },

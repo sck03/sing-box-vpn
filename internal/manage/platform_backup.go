@@ -2,24 +2,18 @@ package manage
 
 import (
 	"context"
-	"crypto/tls"
 	"database/sql"
 	"errors"
-	"fmt"
+	"github.com/sck03/sing-box-vpn/internal/accounting"
+	"github.com/sck03/sing-box-vpn/internal/adminauth"
+	"github.com/sck03/sing-box-vpn/internal/backuparchive"
+	"github.com/sck03/sing-box-vpn/internal/controlstore"
+	"github.com/sck03/sing-box-vpn/internal/database"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
 	"time"
-
-	"github.com/sck03/sing-box-vpn/internal/accounting"
-	"github.com/sck03/sing-box-vpn/internal/adminauth"
-	"github.com/sck03/sing-box-vpn/internal/backuparchive"
-	"github.com/sck03/sing-box-vpn/internal/certificates"
-	"github.com/sck03/sing-box-vpn/internal/controlstore"
-	"github.com/sck03/sing-box-vpn/internal/database"
-	"github.com/sck03/sing-box-vpn/internal/domain"
 )
 
 const maxPlatformBackup = backuparchive.MaxArchive
@@ -76,6 +70,7 @@ func (s *PlatformService) captureBackup(ctx context.Context, stage, snapshot str
 		if e != nil {
 			return e
 		}
+		pending := pendingCertificatePaths(c)
 		for _, path := range certificatePaths(c) {
 			rel, e := filepath.Rel(s.Root, path)
 			if e != nil || !filepath.IsLocal(rel) {
@@ -86,7 +81,7 @@ func (s *PlatformService) captureBackup(ctx context.Context, stage, snapshot str
 				continue
 			}
 			value, e := readLimitedRegularFile(path, 1<<20)
-			if errors.Is(e, os.ErrNotExist) && pendingCertificatePath(c, path) {
+			if errors.Is(e, os.ErrNotExist) && pending[path] {
 				continue
 			}
 			if e != nil {
@@ -108,110 +103,6 @@ func (s *PlatformService) captureBackup(ctx context.Context, stage, snapshot str
 	return nil
 }
 
-func validateBackupPairs(c PlatformConfig, root string, files map[string]string) error {
-	return validateCertificatePairs(c, func(path string) ([]byte, error) {
-		rel, err := filepath.Rel(root, path)
-		if err != nil || !filepath.IsLocal(rel) {
-			return nil, errors.New("invalid certificate pair path")
-		}
-		staged, ok := files[filepath.ToSlash(rel)]
-		if !ok {
-			return nil, os.ErrNotExist
-		}
-		return os.ReadFile(staged)
-	})
-}
-
-func validateArchivedPairs(c PlatformConfig, b platformBackup) error {
-	return validateCertificatePairs(c, func(path string) ([]byte, error) {
-		rel, err := filepath.Rel(b.Root, path)
-		if err != nil || !filepath.IsLocal(rel) {
-			return nil, errors.New("invalid certificate archive path")
-		}
-		data, ok := b.Files[filepath.ToSlash(rel)]
-		if !ok {
-			return nil, os.ErrNotExist
-		}
-		return os.ReadFile(data)
-	})
-}
-
-func validateCertificatePairs(c PlatformConfig, read func(string) ([]byte, error)) error {
-	pairs := [][2]string{{c.Listener.Certificate, c.Listener.Key}}
-	for _, n := range c.App.Nodes {
-		pairs = append(pairs, [2]string{n.TLS.Certificate, n.TLS.Key})
-	}
-	for _, p := range c.VPN.Profiles {
-		pairs = append(pairs, [2]string{p.Certificate, p.Key})
-	}
-	for _, a := range c.Certificates {
-		pairs = append(pairs, [2]string{a.Certificate, a.Key})
-	}
-	for _, pair := range pairs {
-		if pair[0] == "" && pair[1] == "" {
-			continue
-		}
-		cert, certErr := read(pair[0])
-		key, keyErr := read(pair[1])
-		if errors.Is(certErr, os.ErrNotExist) && errors.Is(keyErr, os.ErrNotExist) && pendingCertificatePath(c, pair[0]) && pendingCertificatePath(c, pair[1]) {
-			continue
-		}
-		if certErr != nil {
-			return certErr
-		}
-		if keyErr != nil {
-			return keyErr
-		}
-		if _, e := tls.X509KeyPair(cert, key); e != nil {
-			return fmt.Errorf("backup certificate pair: %w", e)
-		}
-	}
-	return nil
-}
-func pendingCertificatePath(c PlatformConfig, path string) bool {
-	if c.Listener.Enabled && (c.Listener.Certificate == path || c.Listener.Key == path) {
-		return false
-	}
-	for _, n := range c.App.Nodes {
-		if n.TLS.Certificate == path || n.TLS.Key == path {
-			return false
-		}
-	}
-	for _, p := range c.VPN.Profiles {
-		if p.Certificate == path || p.Key == path {
-			return false
-		}
-	}
-	for _, a := range c.Certificates {
-		if certificates.Automatic(a) && (a.Certificate == path || a.Key == path) {
-			return true
-		}
-	}
-	return false
-}
-func certificatePaths(c PlatformConfig) []string {
-	paths := []string{}
-	add := func(v string) {
-		if v != "" {
-			paths = append(paths, v)
-		}
-	}
-	add(c.Listener.Certificate)
-	add(c.Listener.Key)
-	for _, n := range c.App.Nodes {
-		add(n.TLS.Certificate)
-		add(n.TLS.Key)
-	}
-	for _, p := range c.VPN.Profiles {
-		add(p.Certificate)
-		add(p.Key)
-	}
-	for _, a := range c.Certificates {
-		add(a.Certificate)
-		add(a.Key)
-	}
-	return paths
-}
 func inspectBackupDatabase(ctx context.Context, path, source string) (PlatformConfig, Object, error) {
 	if err := atomicCopy(path, source); err != nil {
 		return PlatformConfig{}, nil, err
@@ -289,191 +180,6 @@ func inspectBackupDatabase(ctx context.Context, path, source string) (PlatformCo
 		summary[table] = count
 	}
 	return c, summary, nil
-}
-func relocateBackup(c *PlatformConfig, b platformBackup, destination string) error {
-	if err := validateArchivedPairs(*c, b); err != nil {
-		return err
-	}
-	mapPath := func(path string) (string, error) {
-		if path == "" {
-			return "", nil
-		}
-		rel, err := filepath.Rel(b.Root, path)
-		if err != nil || !filepath.IsLocal(rel) {
-			return "", errors.New("certificate path escapes backup root")
-		}
-		rel = filepath.ToSlash(rel)
-		if _, ok := b.Files[rel]; !ok {
-			return "", fmt.Errorf("backup is missing certificate %s", rel)
-		}
-		return filepath.ToSlash(filepath.Join(destination, filepath.FromSlash(rel))), nil
-	}
-	var listenerErr error
-	c.Listener.Certificate, listenerErr = mapPath(c.Listener.Certificate)
-	if listenerErr != nil {
-		return listenerErr
-	}
-	c.Listener.Key, listenerErr = mapPath(c.Listener.Key)
-	if listenerErr != nil {
-		return listenerErr
-	}
-	if err := mapAppCertificates(&c.App, mapPath); err != nil {
-		return err
-	}
-	for cc, p := range c.VPN.Profiles {
-		var err error
-		p.Certificate, err = mapPath(p.Certificate)
-		if err != nil {
-			return err
-		}
-		p.Key, err = mapPath(p.Key)
-		if err != nil {
-			return err
-		}
-		c.VPN.Profiles[cc] = p
-	}
-	for i := range c.Certificates {
-		a := &c.Certificates[i]
-		if pendingCertificatePath(*c, a.Certificate) {
-			rel, _ := filepath.Rel(b.Root, a.Certificate)
-			if _, ok := b.Files[filepath.ToSlash(rel)]; !ok {
-				a.Certificate = filepath.ToSlash(filepath.Join(destination, "certificates", a.ID, "cert.pem"))
-				a.Key = filepath.ToSlash(filepath.Join(destination, "certificates", a.ID, "key.pem"))
-				continue
-			}
-		}
-		var err error
-		a.Certificate, err = mapPath(a.Certificate)
-		if err != nil {
-			return err
-		}
-		a.Key, err = mapPath(a.Key)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-func (s *PlatformService) servePlatformBackup(w http.ResponseWriter, r *http.Request, actor string) {
-	if r.Method != "POST" {
-		apiFailure(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed", false)
-		return
-	}
-	if !s.backupBusy.CompareAndSwap(false, true) {
-		w.Header().Set("Retry-After", "5")
-		apiFailure(w, http.StatusTooManyRequests, "backup_busy", "another backup or restore is running", true)
-		return
-	}
-	defer s.backupBusy.Store(false)
-	controller := http.NewResponseController(w)
-	if err := controller.SetReadDeadline(time.Now().Add(2 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		platformError(w, err)
-		return
-	}
-	if err := controller.SetWriteDeadline(time.Now().Add(3 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		platformError(w, err)
-		return
-	}
-	var v backupRequest
-	defer v.Close()
-	if err := readBackupRequest(w, r, &v); err != nil {
-		platformError(w, err)
-		return
-	}
-	if r.URL.Path == "/api/backup" {
-		file, err := os.CreateTemp(s.Root, ".backup-download-*")
-		if err != nil {
-			platformError(w, err)
-			return
-		}
-		defer func() { file.Close(); os.Remove(file.Name()) }()
-		err = s.BackupTo(r.Context(), file, []byte(v.Password))
-		if err != nil {
-			platformError(w, err)
-			return
-		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="sing-box-vpn-v%d.sbvpn"`, backuparchive.Schema))
-		if _, err = file.Seek(0, io.SeekStart); err != nil {
-			platformError(w, err)
-			return
-		}
-		_, _ = io.Copy(w, file)
-		return
-	}
-	b, err := backuparchive.ReadFrom(v.Backup, []byte(v.Password))
-	if err != nil {
-		platformError(w, err)
-		return
-	}
-	defer b.Close()
-	stage, err := os.MkdirTemp(s.Root, ".restore-inspect-")
-	if err != nil {
-		platformError(w, err)
-		return
-	}
-	defer os.RemoveAll(stage)
-	c, summary, err := inspectBackupDatabase(r.Context(), filepath.Join(stage, "snapshot.db"), b.Database)
-	if err != nil {
-		platformError(w, err)
-		return
-	}
-	if !v.Apply {
-		state, err := s.Store.State(r.Context())
-		if err != nil {
-			platformError(w, err)
-			return
-		}
-		previewConfig := c
-		if err = relocateBackup(&previewConfig, b, stage); err == nil {
-			for path, data := range b.Files {
-				if err = atomicCopy(filepath.Join(stage, filepath.FromSlash(path)), data); err != nil {
-					break
-				}
-			}
-		}
-		if err == nil {
-			err = previewConfig.Validate()
-		}
-		if err != nil {
-			platformError(w, err)
-			return
-		}
-		summary["mode"] = "same-host configuration restore; current accounts, usage, credentials, administrators and revocations are retained"
-		summary["created"] = b.Created
-		summary["revision"] = state.Revision
-		jsonResponse(w, summary)
-		return
-	}
-	destination, err := os.MkdirTemp(filepath.Join(s.Root, "certificates"), "restored-")
-	if err != nil {
-		_ = os.MkdirAll(filepath.Join(s.Root, "certificates"), 0700)
-		destination, err = os.MkdirTemp(filepath.Join(s.Root, "certificates"), "restored-")
-	}
-	if err != nil {
-		platformError(w, err)
-		return
-	}
-	if err = relocateBackup(&c, b, destination); err == nil {
-		for path, data := range b.Files {
-			if err = atomicCopy(filepath.Join(destination, filepath.FromSlash(path)), data); err != nil {
-				break
-			}
-		}
-	}
-	if err == nil {
-		err = AtomicBytes(filepath.Join(destination, ".managed-material"), []byte("sing-box-vpn restored certificates\n"), 0600)
-	}
-	if err == nil {
-		var id int64
-		id, err = s.QueueApply(r.Context(), c, v.Revision, domain.TaskSubmission{Actor: actor, Source: domain.TaskUser})
-		if err == nil {
-			jsonResponse(w, Object{"task_id": id, "ledger": "current ledger and revocations retained"})
-			return
-		}
-	}
-	_ = os.RemoveAll(destination)
-	platformError(w, err)
 }
 
 // restoreDisasterFrom accepts an empty root; restored proxy users remain disabled

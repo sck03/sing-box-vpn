@@ -1,7 +1,12 @@
 // Keep only opaque request receipts, never configuration, passwords or URLs.
 // Uncertain submissions survive a reload in this tab's authenticated session.
 const storageKey = "sbvpn-task-requests";
-const paths = new Set(["/api/tasks", "/api/config", "/api/panel/restart"]);
+const paths = new Set([
+  "/api/tasks",
+  "/api/config",
+  "/api/panel/restart",
+  "/api/restore",
+]);
 const lifetime = 24 * 60 * 60 * 1000;
 /** @typedef {{id: string, created: number}} Entry */
 /** @typedef {{key: string, id: string, generation: number}} Request */

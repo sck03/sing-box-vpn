@@ -49,7 +49,7 @@ func TestTunnelSyncContinuesWithFailedDesiredRevision(t *testing.T) {
 		}
 		return []byte("https://new.trycloudflare.com"), nil
 	}
-	version := service.statusVersion
+	version := service.overview.version
 	if err := service.syncTunnelWith(t.Context(), run); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestTunnelSyncContinuesWithFailedDesiredRevision(t *testing.T) {
 	if !bytes.Equal(before.Desired, after.Desired) || before.Revision != after.Revision || after.AppliedRevision != 2 {
 		t.Fatal("observation changed desired/applied configuration")
 	}
-	if service.statusVersion == version {
+	if service.overview.version == version {
 		t.Fatal("observation did not invalidate status")
 	}
 }

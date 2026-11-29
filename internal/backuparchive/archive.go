@@ -50,8 +50,11 @@ func (a Archive) Close() error {
 	return os.RemoveAll(a.directory)
 }
 
-func validFile(name string) bool {
-	return name != "." && !strings.HasPrefix(name, "/") && !strings.HasPrefix(name, "../") && path.Clean(name) == name && !strings.ContainsAny(name, "\\:\x00") && (strings.HasSuffix(name, ".pem") || strings.HasSuffix(name, ".key"))
+// ValidMaterialPath limits restored files to portable certificate material,
+// preventing an archive entry from replacing a database or executable.
+func ValidMaterialPath(name string) bool {
+	ext := strings.ToLower(path.Ext(name))
+	return name != "." && !strings.HasPrefix(name, "/") && !strings.HasPrefix(name, "../") && path.Clean(name) == name && !strings.ContainsAny(name, "\\:\x00") && (ext == ".pem" || ext == ".key" || ext == ".crt" || ext == ".cer")
 }
 
 type boundedWriter struct {
@@ -134,7 +137,7 @@ func Write(ctx context.Context, dst io.Writer, password []byte, manifest Manifes
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if !validFile(name) {
+		if !ValidMaterialPath(name) {
 			return errors.New("invalid certificate archive path")
 		}
 		if err = writeFile("files/"+name, files[name], MaxFile); err != nil {
@@ -203,7 +206,7 @@ func ReadFrom(source io.Reader, password []byte) (Archive, error) {
 		case "control.db":
 			limit = MaxDatabase
 		default:
-			if !strings.HasPrefix(h.Name, "files/") || !validFile(strings.TrimPrefix(h.Name, "files/")) {
+			if !strings.HasPrefix(h.Name, "files/") || !ValidMaterialPath(strings.TrimPrefix(h.Name, "files/")) {
 				return result, errors.New("invalid certificate backup entry")
 			}
 		}

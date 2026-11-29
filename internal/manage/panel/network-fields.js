@@ -1,4 +1,83 @@
 // Declarative field schemas keep configuration rules separate from page layout.
+const forwarding = ["route", "route-options", "bypass"];
+const actionFields = [
+  { key: "override_address", label: "改写目标地址", actions: forwarding },
+  {
+    key: "override_port",
+    label: "改写目标端口",
+    type: "number",
+    min: 1,
+    max: 65535,
+    actions: forwarding,
+  },
+  {
+    key: "udp_connect",
+    label: "UDP 使用连接模式",
+    type: "bool",
+    actions: forwarding,
+    advanced: true,
+  },
+  {
+    key: "udp_timeout",
+    label: "UDP 空闲超时",
+    help: "例如 5m；留空使用核心默认值。",
+    actions: forwarding,
+    advanced: true,
+  },
+  {
+    key: "sniffer",
+    label: "嗅探协议",
+    type: "csv",
+    help: "例如 tls,http,quic；留空使用核心默认协议。",
+    actions: ["sniff"],
+  },
+  {
+    key: "timeout",
+    label: "操作超时",
+    help: "例如 300ms 或 5s；留空使用核心默认值。",
+    actions: ["sniff", "resolve"],
+  },
+  {
+    key: "server",
+    label: "DNS 服务器 tag",
+    help: "留空使用默认解析器。",
+    actions: ["resolve"],
+  },
+  {
+    key: "strategy",
+    label: "解析策略",
+    type: "select",
+    options: [
+      ["", "默认"],
+      "prefer_ipv4",
+      "prefer_ipv6",
+      "ipv4_only",
+      "ipv6_only",
+    ],
+    actions: ["resolve"],
+  },
+  {
+    key: "disable_cache",
+    label: "禁用 DNS 缓存",
+    type: "bool",
+    actions: ["resolve"],
+    advanced: true,
+  },
+  {
+    key: "method",
+    label: "拒绝方式",
+    type: "select",
+    options: [["", "默认"], "drop", "reply"],
+    actions: ["reject"],
+  },
+  {
+    key: "no_drop",
+    label: "始终响应拒绝",
+    type: "bool",
+    actions: ["reject"],
+    advanced: true,
+  },
+];
 export const ruleFields = (inbounds, outbounds, actions) => [
   { key: "domain_suffix", label: "域名后缀", type: "csv" },
   { key: "ip_cidr", label: "IP CIDR", type: "csv" },
@@ -25,6 +104,10 @@ export const ruleFields = (inbounds, outbounds, actions) => [
     required: (v) => (v.action || "route") === "route",
     visible: (v) => ["route", "bypass"].includes(v.action || "route"),
   },
+  ...actionFields.map(({ actions, ...field }) => ({
+    ...field,
+    visible: (value) => actions.includes(value.action || "route"),
+  })),
 ];
 export function cleanRule(value, previous = undefined) {
   for (const key of ["domain_suffix", "ip_cidr", "inbound", "outbound"])
@@ -37,6 +120,34 @@ export function cleanRule(value, previous = undefined) {
     !["route", "bypass"].includes(value.action || "route")
   )
     delete value.outbound;
+  const changed =
+    previous && (previous.action || "route") !== (value.action || "route");
+  for (const { key, actions } of actionFields) {
+    if (
+      (changed && !actions.includes(value.action || "route")) ||
+      value[key] === "" ||
+      (Array.isArray(value[key]) && !value[key].length)
+    )
+      delete value[key];
+  }
+  if (
+    value.action === "route-options" &&
+    ![
+      "override_address",
+      "override_port",
+      "network_strategy",
+      "fallback_delay",
+      "udp_disable_domain_unmapping",
+      "udp_connect",
+      "udp_timeout",
+      "tls_fragment",
+      "tls_fragment_fallback_delay",
+      "tls_record_fragment",
+      "tls_spoof",
+      "tls_spoof_method",
+    ].some((key) => value[key])
+  )
+    throw new Error("路由选项至少需要一个参数，例如改写目标端口。");
   return value;
 }
 export const routeDefaults = { auto_detect_interface: true };

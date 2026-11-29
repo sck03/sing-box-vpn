@@ -133,11 +133,15 @@ func managedCertificatePair(root string, asset CertificateAsset) bool {
 
 func certificateUses(c PlatformConfig, path, service string) bool {
 	if service == "sb-core" {
-		for _, n := range c.App.Nodes {
-			if !n.Disabled && n.TLS.Certificate == path {
-				return true
-			}
-		}
+		c.Listener = subscriptionSettings{}
+		c.VPN.Profiles = nil
+		c.Certificates = nil
+		used := false
+		_ = mapPlatformCertificates(&c, func(value, _ string, active bool) (string, error) {
+			used = used || (active && value == path)
+			return value, nil
+		})
+		return used
 	}
 	if service == "sb-vpngate-core" {
 		p := c.VPN.Profiles[c.VPN.ActiveCountry]

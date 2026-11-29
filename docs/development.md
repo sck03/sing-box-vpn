@@ -25,15 +25,16 @@ go build -tags with_quic,with_utls,with_wireguard,with_gvisor -o .build/managed-
 本次相关前端入口：
 
 ```bash
-npm test -- test-panel-network-editors.mjs test-panel-task-requests.mjs test-panel-submissions.mjs test-panel-lifecycle.mjs
+npm test -- test-panel-network-editors.mjs test-panel-backup.mjs test-panel-contracts.mjs test-panel-navigation.mjs test-panel-task-requests.mjs test-panel-submissions.mjs
 npm run typecheck
 ```
 
 - task-requests：纯 Node 回执测试，覆盖部分存储损坏、摘要计算期间确认、迟到完成和过期窗口。
+- backup：恢复预览不覆盖新窗口，预览摘要随应用上传，响应丢失后的重试沿用原编号；口令不进入浏览器存储。
 - submissions：响应丢失后的重试编号、会话重载与退出清理、管理员/订阅者/任务保留策略保存及 TOTP 密钥生成的页面与弹窗归属。
 - workflows/lifecycle：共享表单、迟到结果回看、加载弹窗取消和竞争归属。
 - state-sync：资源状态失效、隐藏页、局部刷新和生效/草稿分离。
-- network-editors：当前核心单值/数组契约、默认路由与 bypass 无损保存、连续对端编辑后再编辑父端点、离页旧表单拒绝提交。真实浏览器套件同时验证原生提交与指针交互。
+- network-editors：当前核心单值/数组契约、direct 解析器无损编辑、常用路由动作表单创建、默认路由与 bypass 无损保存、连续对端编辑后再编辑父端点、离页旧表单拒绝提交。真实浏览器套件另负责原生提交与指针交互。
 - checkJs 覆盖全部面板 JS；contracts 检查命令正反例，boundaries 对列出的请求和状态边界开启 strict。不能把它描述为全前端严格类型检查。
 
 可见页面夹具使用 `pretendToBeVisual: true`，隐藏行为另设 document.hidden。表单输入有效性用 checkValidity/requestSubmit 验证；直接派发 submit 只能验证处理器。浏览器视觉、焦点、移动端和原生验证仍由真实浏览器验收负责。
@@ -41,6 +42,9 @@ npm run typecheck
 Go 定向入口示例：
 
 ```bash
+go test -race ./internal/configresource
+go test -race -tags with_quic,with_utls,with_wireguard,with_gvisor ./internal/manage -run 'TestAdvancedCertificateLifecycle|TestRestoreSubmission|TestSnapshotCache|TestBackupWaits|TestRestoredCertificateQueues|TestEncryptedPlatformBackupDisasterLedger|TestCertificateGarbageCollection|TestRestorePreview|TestBinaryRestore|TestQueuedTaskImmediatelyInvalidatesOverview|TestOverviewInvalidatesBeyondTaskSummary|TestSubscriptionValidationCache'
+go test ./internal/backuparchive -run 'TestAuthenticatedRoundTripAndDamage|TestWriterRejectsEscapingMaterial'
 go test ./internal/controlstore -run 'TestTaskSubmission|TestAutomaticTasks|TestTaskRetention'
 go test ./internal/application -run TestHistoryRetention
 go test ./internal/manage -run 'TestHTTPTaskSubmission|TestSchedulerFailure|TestApplySubmission'
@@ -71,7 +75,7 @@ Linux 主机验收在 CI 或可丢弃隔离系统执行 `scripts/test-platform-l
 
 公开 `application.TaskCommand` 只描述业务命令；操作者、来源、调度去重和请求指纹由可信边界构造 `domain.TaskSubmission`。新增命令同步 CommandFields、验证和执行器，再运行 panel-contract；不要手工编辑生成类型。
 
-HTTP 任务、配置提交和面板重启可传 `Idempotency-Key`，面板自动处理。相同 key 只用于同一请求；409 表示内容冲突，410 表示已受理但历史被清理。其他 CRUD 和 multipart 恢复不承诺此重试协议。请求回执最多 10,000、至少保留 24 小时；前端只存摘要和随机编号，最多 128 个未确认项，退出清除。
+HTTP 任务、配置提交、面板重启和 multipart 恢复应用可传 `Idempotency-Key`，面板自动处理。恢复应用必须提供预览的 backup_digest 与 revision；服务端流式核对密文摘要，相同 key 只用于同一请求。409 表示内容冲突，410 表示已受理但历史被清理。其他 CRUD 不承诺此协议。请求回执最多 10,000、至少保留 24 小时；前端只存摘要和随机编号，最多 128 个未确认项，退出清除。
 
 页面读取绑定 pageContext.signal，已提交写入绑定登录会话。保存完成后使用 refreshAfterSave 检查页面及 dialogSession 归属；需要回看结果时使用 workflow-results，不用迟到回调替换当前窗口。资源编辑尽量局部更新，保留搜索、排序、分页和焦点。多选、自由 token、字段联动统一复用现有控件；动态候选来自当前资源，不维护平行状态副本。
 

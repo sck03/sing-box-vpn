@@ -17,6 +17,7 @@ func (s *PlatformService) service(ctx context.Context, name, action string) erro
 	if !slices.Contains(platformServices, name) || !slices.Contains([]string{"start", "stop", "restart", "try-restart", "enable", "disable"}, action) {
 		return errors.New("unsupported service action")
 	}
+	defer s.serviceStatus.invalidate()
 	started := time.Now().UnixNano()
 	if action == "start" {
 		if _, e := command.Output(ctx, nil, "systemctl", "is-active", "--quiet", name); e == nil {

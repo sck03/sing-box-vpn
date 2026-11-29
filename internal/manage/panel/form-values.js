@@ -1,5 +1,6 @@
 // Current core listable fields accept a scalar or an array. Normalize only the
 // control's working value; an untouched field retains its original JSON shape.
+/** @param {unknown} value */
 export function listValues(value) {
   return [
     ...new Set(
@@ -9,6 +10,8 @@ export function listValues(value) {
 }
 
 // DNS resolver fields accept a tag or sing-box's structured resolver options.
+/** @param {string} text
+ * @returns {string | {server: string, [key: string]: unknown}} */
 export function resolverValue(text) {
   const value = text.trim();
   if (!value.startsWith("{")) return value;

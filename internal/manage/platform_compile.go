@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/sck03/sing-box-vpn/internal/backuparchive"
 	"github.com/sck03/sing-box-vpn/internal/runtimeconfig"
 	"github.com/sck03/sing-box-vpn/internal/servicecatalog"
 	sub "github.com/sck03/sing-box-vpn/internal/subscription"
@@ -146,6 +147,9 @@ func (s *PlatformService) compileConfig(ctx context.Context, c PlatformConfig, m
 		rel, err := filepath.Rel(s.Root, path)
 		if err != nil || !filepath.IsLocal(rel) {
 			return nil, errors.New("certificate files must be inside the managed root")
+		}
+		if !backuparchive.ValidMaterialPath(filepath.ToSlash(rel)) {
+			return nil, errors.New("certificate files require .pem, .key, .crt or .cer paths")
 		}
 	}
 	c, err := observedConfig(ctx, s.Store, c)

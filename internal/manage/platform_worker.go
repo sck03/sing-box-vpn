@@ -125,6 +125,9 @@ func (s *PlatformService) finishTask(task controlstore.Task, err error) error {
 		}
 	}
 	s.backgroundResult("audit-write", s.Auth.Audit(finish, task.Actor, task.Kind, fmt.Sprint(task.ID), result))
+	if task.Kind != "subscription" && task.Kind != "outbound-probe" {
+		s.serviceStatus.invalidate()
+	}
 	s.invalidateOverview()
 	return finishErr
 }

@@ -37,17 +37,12 @@ func (s *PlatformService) CertificateStatus(ctx context.Context) ([]certificates
 	}
 	usedBy := map[string][]string{}
 	addUses := func(c PlatformConfig, label string) {
-		if c.Listener.Enabled {
-			usedBy[c.Listener.Certificate] = append(usedBy[c.Listener.Certificate], "独立订阅（"+label+"）")
-		}
-		for _, node := range c.App.Nodes {
-			if !node.Disabled {
-				usedBy[node.TLS.Certificate] = append(usedBy[node.TLS.Certificate], node.ID+"（"+label+"）")
+		_ = mapPlatformCertificates(&c, func(path, owner string, used bool) (string, error) {
+			if used {
+				usedBy[path] = append(usedBy[path], owner+"（"+label+"）")
 			}
-		}
-		for cc, profile := range c.VPN.Profiles {
-			usedBy[profile.Certificate] = append(usedBy[profile.Certificate], "vpngate/"+cc+"（"+label+"）")
-		}
+			return path, nil
+		})
 	}
 	addUses(applied, "已生效")
 	if state.Revision != state.AppliedRevision {

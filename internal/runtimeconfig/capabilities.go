@@ -19,24 +19,34 @@ type Capabilities struct {
 }
 
 type OutboundFields struct {
-	TLS         bool `json:"tls"`
-	RequiredTLS bool `json:"required_tls"`
-	UTLS        bool `json:"utls"`
+	Server         bool `json:"server"`
+	DomainResolver bool `json:"domain_resolver"`
+	Detour         bool `json:"detour"`
+	TLS            bool `json:"tls"`
+	RequiredTLS    bool `json:"required_tls"`
+	UTLS           bool `json:"utls"`
 }
 
 func Supported() Capabilities {
+	fields := map[string]OutboundFields{
+		"direct": {DomainResolver: true}, "selector": {}, "urltest": {}, "socks": {},
+		"vless": {TLS: true, UTLS: true}, "vmess": {TLS: true, UTLS: true},
+		"hysteria2": {TLS: true, RequiredTLS: true}, "tuic": {TLS: true, RequiredTLS: true},
+		"anytls": {TLS: true, RequiredTLS: true, UTLS: true},
+	}
+	for _, kind := range []string{"socks", "vless", "vmess", "hysteria2", "tuic", "anytls"} {
+		f := fields[kind]
+		f.Server, f.DomainResolver, f.Detour = true, true, true
+		fields[kind] = f
+	}
 	return Capabilities{
-		Inbounds:     []string{"vless", "vmess", "hysteria2", "tuic", "anytls"},
-		Outbounds:    []string{"direct", "socks", "selector", "urltest", "vless", "vmess", "hysteria2", "tuic", "anytls"},
-		DNS:          []string{"tcp", "udp", "tls", "https", "local", "resolved"},
-		Endpoints:    []string{"wireguard"},
-		Services:     []string{"resolved"},
-		RouteActions: []string{"route", "route-options", "bypass", "reject", "hijack-dns", "sniff", "resolve"},
-		OutboundFields: map[string]OutboundFields{
-			"vless": {TLS: true, UTLS: true}, "vmess": {TLS: true, UTLS: true},
-			"hysteria2": {TLS: true, RequiredTLS: true}, "tuic": {TLS: true, RequiredTLS: true},
-			"anytls": {TLS: true, RequiredTLS: true, UTLS: true},
-		},
+		Inbounds:       []string{"vless", "vmess", "hysteria2", "tuic", "anytls"},
+		Outbounds:      []string{"direct", "socks", "selector", "urltest", "vless", "vmess", "hysteria2", "tuic", "anytls"},
+		DNS:            []string{"tcp", "udp", "tls", "https", "local", "resolved"},
+		Endpoints:      []string{"wireguard"},
+		Services:       []string{"resolved"},
+		RouteActions:   []string{"route", "route-options", "bypass", "reject", "hijack-dns", "sniff", "resolve"},
+		OutboundFields: fields,
 	}
 }
 

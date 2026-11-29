@@ -1,9 +1,9 @@
 const groups = ["selector", "urltest"];
 const passwordProtocols = ["socks", "hysteria2", "tuic", "anytls"];
 const uuidProtocols = ["vless", "vmess", "tuic"];
-const isRemote = (v) => !["direct", ...groups].includes(v.type);
 
 export function outboundFields(protocols, tags, resolvers, capabilities) {
+  const has = (key) => (value) => capabilities[value.type]?.[key] === true;
   const tlsActive = (value) =>
     capabilities[value.type]?.required_tls || value.tls?.enabled;
   const tlsProtocols = Object.keys(capabilities).filter(
@@ -21,7 +21,12 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       type: "select",
       options: protocols,
     },
-    { key: "server", label: "服务器地址", required: true, visible: isRemote },
+    {
+      key: "server",
+      label: "服务器地址",
+      required: true,
+      visible: has("server"),
+    },
     {
       key: "server_port",
       label: "端口",
@@ -29,7 +34,7 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       min: 1,
       max: 65535,
       required: true,
-      visible: isRemote,
+      visible: has("server"),
     },
     {
       key: "outbounds",
@@ -245,7 +250,7 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       label: "域名解析器",
       type: "resolver",
       options: [["", "使用默认解析器"], ...resolvers],
-      visible: isRemote,
+      visible: has("domain_resolver"),
     },
     {
       key: "udp_relay_mode",
@@ -280,7 +285,7 @@ export function outboundFields(protocols, tags, resolvers, capabilities) {
       label: "链式上游",
       type: "select",
       options: (v) => [["", "直接连接"], ...peers(v)],
-      visible: isRemote,
+      visible: has("detour"),
     },
   ];
 }
@@ -300,12 +305,12 @@ export function normalizeOutbound(v, previous, capabilities) {
           ? { type, path, host }
           : { type, service_name };
   }
-  if (!isRemote(v)) {
+  if (!capability.server) {
     delete v.server;
     delete v.server_port;
-    delete v.detour;
-    delete v.domain_resolver;
   }
+  if (!capability.detour) delete v.detour;
+  if (!capability.domain_resolver) delete v.domain_resolver;
   if (!groups.includes(v.type)) delete v.outbounds;
   if (v.type !== "selector" || !v.default) delete v.default;
   if (v.type !== "urltest") {

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+
+	"github.com/sck03/sing-box-vpn/internal/configresource"
 )
 
 var coreIdentities = struct {
@@ -77,25 +79,10 @@ func validationKey(binary string, value any) (string, error) {
 		return "", err
 	}
 	paths := map[string]bool{}
-	var visit func(any)
-	visit = func(v any) {
-		switch v := v.(type) {
-		case map[string]any:
-			for key, value := range v {
-				if key == "certificate_path" || key == "key_path" {
-					if path, ok := value.(string); ok && path != "" {
-						paths[path] = true
-					}
-				}
-				visit(value)
-			}
-		case []any:
-			for _, child := range v {
-				visit(child)
-			}
-		}
-	}
-	visit(tree)
+	_ = configresource.MapCertificates(tree, func(path, _ string) (string, error) {
+		paths[path] = true
+		return path, nil
+	})
 	ordered := make([]string, 0, len(paths))
 	for path := range paths {
 		ordered = append(ordered, path)

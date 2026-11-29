@@ -51,7 +51,15 @@ export function setCSRF(value) {
 export async function api(
   path,
   body,
-  { blob = false, signal, timeout = body === undefined ? 15000 : 120000 } = {},
+  {
+    blob = false,
+    signal,
+    timeout = ["/api/backup", "/api/restore"].includes(path)
+      ? 180000
+      : body === undefined
+        ? 15000
+        : 120000,
+  } = {},
 ) {
   const generation = sessionGeneration;
   const requestSignal = AbortSignal.any([
@@ -62,7 +70,15 @@ export async function api(
   const multipart = body instanceof FormData;
   const serialized =
     body === undefined || multipart ? undefined : JSON.stringify(body);
-  const pendingSubmission = taskRequest(path, serialized);
+  const fingerprint =
+    multipart && path === "/api/restore" && body.get("apply") === "true"
+      ? JSON.stringify({
+          backup_digest: body.get("backup_digest"),
+          password: body.get("password"),
+          revision: body.get("revision"),
+        })
+      : serialized;
+  const pendingSubmission = taskRequest(path, fingerprint);
   const submission = pendingSubmission ? await pendingSubmission : undefined;
   requestSignal.throwIfAborted();
   const response = await fetch(path, {
@@ -73,7 +89,10 @@ export async function api(
       body === undefined
         ? {}
         : multipart
-          ? { "X-CSRF-Token": csrf }
+          ? {
+              "X-CSRF-Token": csrf,
+              ...(submission ? { "Idempotency-Key": submission.id } : {}),
+            }
           : {
               "Content-Type": "application/json",
               "X-CSRF-Token": csrf,
@@ -173,13 +192,16 @@ export function download(blob, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-/** @param {File} file @param {string} password @param {number} [revision] */
-export function restoreForm(file, password, revision) {
+/** @param {File} file @param {string} password @param {number} [revision] @param {string} [digest] */
+export function restoreForm(file, password, revision, digest) {
   if (file.size > 96 * 1024 * 1024) throw new Error("备份文件超过 96 MiB");
   const form = new FormData();
   form.set("backup", file);
   form.set("password", password);
   if (revision !== undefined) {
+    if (!digest || !/^[a-f0-9]{64}$/.test(digest))
+      throw new Error("请重新预览当前备份");
+    form.set("backup_digest", digest);
     form.set("revision", String(revision));
     form.set("apply", "true");
   }

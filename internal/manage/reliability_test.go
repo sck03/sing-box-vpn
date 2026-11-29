@@ -121,7 +121,8 @@ func TestRestorePreviewKeepsRevisionUntilApply(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.servePlatformBackup(w, multipartRestoreRequest(t, data, map[string]string{"password": password}), "admin")
 	var preview struct {
-		Revision int64 `json:"revision"`
+		Revision int64  `json:"revision"`
+		Digest   string `json:"backup_digest"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &preview); err != nil || w.Code != 200 || preview.Revision != 1 {
 		t.Fatal("preview lost current revision", w.Code, w.Body.String(), err)
@@ -135,7 +136,7 @@ func TestRestorePreviewKeepsRevisionUntilApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = httptest.NewRecorder()
-	s.servePlatformBackup(w, multipartRestoreRequest(t, data, map[string]string{"password": password, "apply": "true", "revision": "1"}), "admin")
+	s.servePlatformBackup(w, multipartRestoreRequest(t, data, map[string]string{"password": password, "apply": "true", "revision": "1", "backup_digest": preview.Digest}), "admin")
 	if w.Code != http.StatusConflict {
 		t.Fatal("stale restore overwrote a newer configuration", w.Code, w.Body.String())
 	}

@@ -20,9 +20,8 @@ for (const key of [
 ])
   globalThis[key] = dom.window[key];
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const { routeFor, searchPages } = await import(
-  "../internal/manage/panel/page-catalog.js"
-);
+const { routeFor, searchPages } =
+  await import("../internal/manage/panel/page-catalog.js");
 assert.equal(searchPages("Argo", "admin")[0].route, "outbounds/argo");
 assert.equal(searchPages("备份", "admin")[0].route, "maintenance/backup");
 assert.equal(
@@ -120,16 +119,18 @@ globalThis.fetch = async (path) => {
         ? { id: "admin", role: "admin", csrf: "test" }
         : path === "/api/config"
           ? { config: structuredClone(config), revision: 1 }
-          : String(path).startsWith("/api/tasks?") ? { items: [], next_before: 0 } : path === "/api/overview"
-            ? snapshot
-            : String(path).startsWith("/api/accounts?") ||
-                String(path).startsWith("/api/grants?")
-              ? { items: [], total: 0 }
-              : path === "/api/server"
-                ? { outbounds: [], dns: { servers: [] } }
-                : path === "/api/clients"
-                  ? {}
-                  : [];
+          : String(path).startsWith("/api/tasks?")
+            ? { items: [], next_before: 0 }
+            : path === "/api/overview"
+              ? snapshot
+              : String(path).startsWith("/api/accounts?") ||
+                  String(path).startsWith("/api/grants?")
+                ? { items: [], total: 0 }
+                : path === "/api/server"
+                  ? { outbounds: [], dns: { servers: [] } }
+                  : path === "/api/clients"
+                    ? {}
+                    : [];
   return { ok: true, json: async () => data };
 };
 const { accounts } = await import("../internal/manage/panel/accounts.js");
@@ -164,9 +165,8 @@ await tick();
 await tick();
 assert(requests.includes("/api/subscribers"));
 
-const { subscriptions } = await import(
-  "../internal/manage/panel/subscriptions.js"
-);
+const { subscriptions } =
+  await import("../internal/manage/panel/subscriptions.js");
 const before = JSON.stringify(config);
 const compiler = await subscriptions({
   ...context,
@@ -267,10 +267,23 @@ globalThis.fetch = async (path) => {
     await new Promise((resolve) => {
       finishPreview = resolve;
     });
-  return { ok: true, json: async () => ({ revision: 3 }) };
+  return {
+    ok: true,
+    json: async () => ({
+      revision: 3,
+      backup_digest: "a".repeat(64),
+      task_id: 1,
+    }),
+  };
 };
 const restoreDialog = document.querySelector("#dialog");
-restoreDialog.showModal = () => {};
+restoreDialog.showModal = () => {
+  restoreDialog.open = true;
+};
+restoreDialog.close = () => {
+  restoreDialog.open = false;
+  restoreDialog.dispatchEvent(new Event("close"));
+};
 globalThis.confirm = () => true;
 backupButton("预览恢复").click();
 await tick();
@@ -309,7 +322,9 @@ globalThis.EventSource = class {
   constructor() {
     streams.push(this);
   }
-  addEventListener(name, callback) { this[name] = callback; }
+  addEventListener(name, callback) {
+    this[name] = callback;
+  }
   close() {}
 };
 await import("../internal/manage/panel/app.js");
@@ -318,7 +333,10 @@ await tick();
 assert.equal(streams.length, 1);
 streams[0].overview({ data: JSON.stringify(snapshot) });
 assert.equal(document.querySelector("#task-status").hidden, false);
-assert.match(document.querySelector("#task-status").textContent, /7 个任务需要关注/);
+assert.match(
+  document.querySelector("#task-status").textContent,
+  /7 个任务需要关注/,
+);
 const networkReads = () =>
   requests.filter((path) => path === "/api/server").length;
 const beforeArgo = networkReads();
@@ -380,22 +398,40 @@ assert.equal(document.querySelector("#page-title").textContent, "运行概览");
 assert.match(document.querySelector("#content").textContent, /常用操作/);
 location.hash = "maintenance/backup";
 window.dispatchEvent(new Event("hashchange"));
-await tick(); await tick();
-const taskReads = () => requests.filter((path) => String(path).startsWith("/api/tasks?")).length;
+await tick();
+await tick();
+const taskReads = () =>
+  requests.filter((path) => String(path).startsWith("/api/tasks?")).length;
 const beforeLazyTasks = taskReads();
 location.hash = "maintenance/logs";
 window.dispatchEvent(new Event("hashchange"));
-await tick(); await tick();
+await tick();
+await tick();
 assert(taskReads() > beforeLazyTasks, "lazy tasks were not loaded");
 const beforeTaskEvent = taskReads();
-streams[0].overview({ data: JSON.stringify({ ...snapshot, task_counts: { ...snapshot.task_counts, active: 2 } }) });
-await tick(); await tick();
-assert(taskReads() > beforeTaskEvent, "lazy task handler was detached from the live dispatcher");
+streams[0].overview({
+  data: JSON.stringify({
+    ...snapshot,
+    task_counts: { ...snapshot.task_counts, active: 2 },
+  }),
+});
+await tick();
+await tick();
+assert(
+  taskReads() > beforeTaskEvent,
+  "lazy task handler was detached from the live dispatcher",
+);
 location.hash = "overview";
 window.dispatchEvent(new Event("hashchange"));
-await tick(); await tick();
+await tick();
+await tick();
 const afterNavigation = taskReads();
-streams[0].overview({ data: JSON.stringify({ ...snapshot, task_counts: { ...snapshot.task_counts, active: 3 } }) });
+streams[0].overview({
+  data: JSON.stringify({
+    ...snapshot,
+    task_counts: { ...snapshot.task_counts, active: 3 },
+  }),
+});
 await tick();
 assert.equal(taskReads(), afterNavigation, "retired task view kept reading");
 dom.window.close();

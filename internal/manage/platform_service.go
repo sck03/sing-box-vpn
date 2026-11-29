@@ -23,11 +23,8 @@ type PlatformService struct {
 	NoSystem            bool
 	mu                  sync.Mutex
 	wake                map[string]chan struct{}
-	statusMu            sync.Mutex
-	statusAt            time.Time
-	status              []byte
-	statusVersion       uint64
-	statusLoading       chan struct{}
+	overview            snapshotCache[[]byte]
+	serviceStatus       snapshotCache[[]ServiceState]
 	certificateSchedule certificates.Scheduler
 	backupBusy          atomic.Bool
 	panelMu             sync.RWMutex
@@ -63,7 +60,7 @@ func OpenPlatform(root, core, runtime string, noSystem bool) (*PlatformService, 
 		domain.SubscriptionLane: make(chan struct{}, 1),
 		domain.ProbeLane:        make(chan struct{}, 1),
 	}
-	return &PlatformService{Root: root, Core: core, Runtime: runtime, Store: store, Auth: auth, Accounts: accounts, NoSystem: noSystem, wake: wake, statusVersion: uint64(time.Now().UnixMilli())}, nil
+	return &PlatformService{Root: root, Core: core, Runtime: runtime, Store: store, Auth: auth, Accounts: accounts, NoSystem: noSystem, wake: wake, overview: snapshotCache[[]byte]{version: uint64(time.Now().UnixMilli())}}, nil
 }
 func (s *PlatformService) Close() error {
 	return errors.Join(s.Store.Close(), s.Auth.Close(), s.Accounts.Close())

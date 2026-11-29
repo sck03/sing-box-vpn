@@ -1,6 +1,8 @@
 package manage
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -9,10 +11,12 @@ import (
 )
 
 type backupRequest struct {
-	Password string   `json:"password"`
-	Backup   *os.File `json:"-"`
-	Apply    bool     `json:"-"`
-	Revision int64    `json:"-"`
+	Password       string   `json:"password"`
+	Backup         *os.File `json:"-"`
+	Apply          bool     `json:"-"`
+	Revision       int64    `json:"-"`
+	Digest         string   `json:"-"`
+	ExpectedDigest string   `json:"-"`
 }
 
 func (v *backupRequest) Close() {
@@ -58,7 +62,8 @@ func readBackupRequest(w http.ResponseWriter, r *http.Request, v *backupRequest)
 				return e
 			}
 			v.Backup = file
-			n, e := io.Copy(file, io.LimitReader(part, maxPlatformBackup+1))
+			hash := sha256.New()
+			n, e := io.Copy(io.MultiWriter(file, hash), io.LimitReader(part, maxPlatformBackup+1))
 			part.Close()
 			if e != nil {
 				return e
@@ -66,6 +71,7 @@ func readBackupRequest(w http.ResponseWriter, r *http.Request, v *backupRequest)
 			if n > maxPlatformBackup {
 				return errors.New("restore field exceeds size limit")
 			}
+			v.Digest = hex.EncodeToString(hash.Sum(nil))
 			if _, e = file.Seek(0, io.SeekStart); e != nil {
 				return e
 			}
@@ -86,6 +92,8 @@ func readBackupRequest(w http.ResponseWriter, r *http.Request, v *backupRequest)
 			v.Apply, err = strconv.ParseBool(string(data))
 		case "revision":
 			v.Revision, err = strconv.ParseInt(string(data), 10, 64)
+		case "backup_digest":
+			v.ExpectedDigest = string(data)
 		default:
 			return errors.New("unknown restore field")
 		}
@@ -98,6 +106,9 @@ func readBackupRequest(w http.ResponseWriter, r *http.Request, v *backupRequest)
 	}
 	if v.Apply && v.Revision < 1 {
 		return errors.New("restore apply requires a revision")
+	}
+	if v.Apply && v.ExpectedDigest != v.Digest {
+		return errors.New("restore requires the digest returned by preview")
 	}
 	return nil
 }

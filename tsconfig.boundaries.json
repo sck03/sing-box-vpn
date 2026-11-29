@@ -8,6 +8,7 @@
     "internal/manage/panel/grant-api.js",
     "internal/manage/panel/configuration-api.js",
     "internal/manage/panel/draft-controller.js",
+    "internal/manage/panel/form-values.js",
     "internal/manage/panel/certificate-fields.js",
     "internal/manage/panel/status-observer.js",
     "internal/manage/panel/contracts.d.ts"
